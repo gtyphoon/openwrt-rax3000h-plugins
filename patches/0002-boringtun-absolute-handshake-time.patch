@@ -1,0 +1,33 @@
+diff --git a/boringtun/src/device/api.rs b/boringtun/src/device/api.rs
+index 0486de6..86c01c0 100644
+--- a/boringtun/src/device/api.rs
++++ b/boringtun/src/device/api.rs
+@@ -14,6 +14,7 @@ use std::io::{BufRead, BufReader, BufWriter, Write};
+ use std::os::unix::io::{AsRawFd, FromRawFd};
+ use std::os::unix::net::{UnixListener, UnixStream};
+ use std::sync::atomic::Ordering;
++use std::time::{SystemTime, UNIX_EPOCH};
+ 
+ const SOCK_DIR: &str = "/var/run/wireguard/";
+ 
+@@ -189,8 +190,18 @@ fn api_get(writer: &mut BufWriter<&UnixStream>, d: &Device) -> i32 {
+         }
+ 
+         if let Some(time) = p.time_since_last_handshake() {
+-            writeln!(writer, "last_handshake_time_sec={}", time.as_secs());
+-            writeln!(writer, "last_handshake_time_nsec={}", time.subsec_nanos());
++            // The WireGuard UAPI specifies last_handshake_time_{sec,nsec} as an
++            // absolute wall-clock timestamp since the Unix epoch, which is what
++            // wireguard-tools and LuCI expect. `time` here is the *age* of the
++            // handshake, so convert it instead of emitting it verbatim.
++            // Deriving it from the age (a monotonic quantity) at read time keeps
++            // the result correct across clock steps, matching the kernel module.
++            if let Some(handshake) = SystemTime::now().checked_sub(time) {
++                if let Ok(since_epoch) = handshake.duration_since(UNIX_EPOCH) {
++                    writeln!(writer, "last_handshake_time_sec={}", since_epoch.as_secs());
++                    writeln!(writer, "last_handshake_time_nsec={}", since_epoch.subsec_nanos());
++                }
++            }
+         }
+ 
+         let (_, tx_bytes, rx_bytes, ..) = p.tunnel.stats();

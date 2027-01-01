@@ -1,0 +1,101 @@
+构建溯源（RAX3000H 用户态 WireGuard）
+=====================================
+
+生成时间：2027-01-01
+目标设备：RAX3000H，Cortex-A9，soft-float，无 VFP/NEON，musl，kernel 5.10
+产物用途：替换 /plugins/wg/bin/{wg,boringtun-cli}
+
+上游源码
+--------
+wireguard-tools
+  仓库    https://git.zx2c4.com/wireguard-tools
+  版本    1.0.20260223（src/version.h）
+  commit  ba8556ce45c230906041a1a04450b7b638057917
+  许可证  GPL-2.0（部分源文件 SPDX 标注 MIT）
+  改动    src/ipc-linux.h   回包侧复核 IFLA_INFO_KIND
+          src/ipc-uapi.h    识别 own_public_key
+  补丁    patches/0001-wireguard-tools-userspace-quirks.patch
+
+boringtun
+  仓库    https://github.com/cloudflare/boringtun
+  版本    0.7.1
+  commit  6dcc889a95ad82400932f785d874421d70308195
+  许可证  BSD-3-Clause
+  改动    boringtun/src/device/api.rs   握手时间改为绝对 Unix 时间戳
+  补丁    patches/0002-boringtun-absolute-handshake-time.patch
+
+两个 tarball 均为「已打补丁」的完整源码，已剔除 .git 与 target/。
+GPLv2 第 3 条要求分发二进制时提供对应完整源码，wireguard-tools 那份即为此用途。
+
+交叉工具链
+----------
+  来源    https://musl.cc/arm-linux-musleabi-cross.tgz
+  大小    102611361 字节
+  编译器  arm-linux-musleabi-gcc (GCC) 11.2.1 20211120
+  说明    soft-float（eabi，非 eabihf）。单连接常被限速到 ~20KB/s，
+          用 16 路 HTTP Range 分块并行可提到 ~260KB/s；需逐块校验大小并补下。
+
+Rust
+----
+  target  armv7-unknown-linux-musleabi（soft-float）
+  安装    rustup target add armv7-unknown-linux-musleabi
+  linker  arm-linux-musleabi-gcc
+  RUSTFLAGS  -C target-feature=+crt-static
+  ring 需要 CC_armv7_unknown_linux_musleabi / AR_armv7_unknown_linux_musleabi
+
+构建命令
+--------
+  # wg
+  make -C wireguard-tools/src PLATFORM=linux \
+       CC=arm-linux-musleabi-gcc LDFLAGS="-static" -j$(nproc)
+  arm-linux-musleabi-strip wireguard-tools/src/wg
+
+  # boringtun-cli
+  export CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABI_LINKER=arm-linux-musleabi-gcc
+  export CC_armv7_unknown_linux_musleabi=arm-linux-musleabi-gcc
+  export AR_armv7_unknown_linux_musleabi=arm-linux-musleabi-ar
+  export CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABI_RUSTFLAGS="-C target-feature=+crt-static"
+  cd boringtun && cargo build --release --target armv7-unknown-linux-musleabi -p boringtun-cli
+  arm-linux-musleabi-strip target/armv7-unknown-linux-musleabi/release/boringtun-cli
+
+  注意：boringtun-cli 自身已开启 boringtun 的 device feature，
+        命令行不要再传 --features device，否则报 package does not contain this feature。
+
+产物校验
+--------
+  wg            129732 字节
+    sha256  a1b84d0235019779830b86e933d1763d38d3f407da8e36cb49fe21b25ae799c2
+    md5     adc331318dd76fc82998ea290e4251ef
+    ELF     32-bit LSB pie executable, ARM, EABI5, static-pie linked, stripped
+
+  boringtun-cli 1232676 字节
+    sha256  dde0ef18e02c6a7f2a9ce44bc1fe926e21491eaeaa0465673f7df34e02985e75
+    md5     74fe8ec6162069fa1ce4522af0eb1c52
+    ELF     32-bit LSB executable, ARM, EABI5, statically linked, stripped
+
+无 VFP 设备的安全自检
+---------------------
+判据不是「二进制里有没有 VFP」，而是「VFP 是否只出现在运行时能力检测后才走的分支」。
+
+  wg            Tag_CPU_arch: v5T，VFP/NEON 指令 0 条。
+  boringtun-cli Tag_CPU_arch v7 / FP_arch VFPv3 / Advanced_SIMD NEONv1，
+                VFP/NEON 指令 184 条，按符号归属**全部**落在
+                ring_core_0_17_14__ChaCha20_ctr32_neon 一个函数内。
+                调用点（chacha20_poly1305_seal / _open）为：
+                    ldr r0,[pc,...] ; ldr r0,[r0,#12] ; dmb ish
+                    tst r0,#1
+                    beq <fallback>            ← 无 NEON 时跳走
+                    bl  ChaCha20_ctr32_neon
+                本机 HWCAP 无 NEON，走 _nohw 分支，不会执行到。
+
+  复核方法：strip 后无符号无法定位，需用未 strip 产物
+  （RUSTFLAGS 加 -C debuginfo=1 -C strip=none 并 touch 源码强制重链），
+  再 objdump -d 按函数归属统计。见 build/check-vfp.sh。
+
+实机验证
+--------
+  wg 无参数输出：无关网卡噪声消失、wg0 只打印一次、显示接口公钥、
+                 latest handshake 为正常相对时间（如 "4 seconds ago"）
+  隧道：源地址绑定 ping，v4/v6 均 0% 丢包，收发对称增长
+  LuCI：官方 rpcd getWgInstances 单实例、公钥正确、握手为绝对时间戳
+  冷启动：拆掉 TUN 后仅 ifup wg0 即自建并恢复

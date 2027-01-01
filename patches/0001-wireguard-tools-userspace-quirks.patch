@@ -1,0 +1,85 @@
+diff --git a/src/ipc-linux.h b/src/ipc-linux.h
+index 911b3dc..c0c20d0 100644
+--- a/src/ipc-linux.h
++++ b/src/ipc-linux.h
+@@ -27,25 +27,52 @@
+ 
+ #define SOCKET_BUFFER_SIZE (mnl_ideal_socket_buffer_size())
+ 
++struct infomsg_data {
++	const char *interface;
++	bool is_wireguard;
++};
++
++static int parse_linkinfo(const struct nlattr *attr, void *data)
++{
++	bool *is_wireguard = data;
++	if (mnl_attr_get_type(attr) == IFLA_INFO_KIND &&
++	    !strcmp(mnl_attr_get_str(attr), WG_GENL_NAME))
++		*is_wireguard = true;
++	return MNL_CB_OK;
++}
++
+ static int parse_infomsg(const struct nlattr *attr, void *data)
+ {
+-	const char **interface = data;
+-	if (mnl_attr_get_type(attr) == IFLA_IFNAME)
+-		*interface = mnl_attr_get_str(attr);
++	struct infomsg_data *d = data;
++	switch (mnl_attr_get_type(attr)) {
++	case IFLA_IFNAME:
++		d->interface = mnl_attr_get_str(attr);
++		break;
++	case IFLA_LINKINFO:
++		return mnl_attr_parse_nested(attr, parse_linkinfo, &d->is_wireguard);
++	}
+ 	return MNL_CB_OK;
+ }
+ 
+ static int read_devices_cb(const struct nlmsghdr *nlh, void *data)
+ {
+ 	struct string_list *list = data;
+-	const char *interface = NULL;
++	struct infomsg_data d = { 0 };
+ 	int ret;
+ 
+-	ret = mnl_attr_parse(nlh, sizeof(struct ifinfomsg), parse_infomsg, &interface);
++	ret = mnl_attr_parse(nlh, sizeof(struct ifinfomsg), parse_infomsg, &d);
+ 	if (ret != MNL_CB_OK)
+ 		return ret;
+-	if (interface)
+-		ret = string_list_add(list, interface);
++	/*
++	 * The IFLA_INFO_KIND filter in the dump request is only a hint: a kernel
++	 * without the wireguard rtnl link ops silently ignores the unknown kind
++	 * and replies with *every* link. Re-check the kind here, otherwise `wg`
++	 * probes each unrelated interface (spewing "Protocol not supported") and
++	 * lists userspace tunnels twice, since they also come from the socket
++	 * directory.
++	 */
++	if (d.interface && d.is_wireguard)
++		ret = string_list_add(list, d.interface);
+ 	if (ret < 0)
+ 		return ret;
+ 	if (nlh->nlmsg_type != NLMSG_DONE)
+diff --git a/src/ipc-uapi.h b/src/ipc-uapi.h
+index d06507f..c6e5e5b 100644
+--- a/src/ipc-uapi.h
++++ b/src/ipc-uapi.h
+@@ -177,6 +177,16 @@ static int userspace_get_device(struct wgdevice **out, const char *iface)
+ 				break;
+ 			curve25519_generate_public(dev->public_key, dev->private_key);
+ 			dev->flags |= WGDEVICE_HAS_PRIVATE_KEY | WGDEVICE_HAS_PUBLIC_KEY;
++		} else if (!peer && !strcmp(key, "own_public_key")) {
++			/* Some userspace implementations (e.g. boringtun) expose only
++			 * the public key over UAPI, never the private one. Accept it so
++			 * the interface key is shown instead of "(none)". A private_key
++			 * line, if present, always wins. */
++			if (dev->flags & WGDEVICE_HAS_PRIVATE_KEY)
++				continue;
++			if (!key_from_hex(dev->public_key, value))
++				break;
++			dev->flags |= WGDEVICE_HAS_PUBLIC_KEY;
+ 		} else if (!peer && !strcmp(key, "listen_port")) {
+ 			dev->listen_port = NUM(0xffffU);
+ 			dev->flags |= WGDEVICE_HAS_LISTEN_PORT;

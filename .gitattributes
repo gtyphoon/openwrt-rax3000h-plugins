@@ -1,0 +1,22 @@
+# 脚本必须是 LF：CRLF 会让设备上的 ash 报错，二进制不能被换行转换。
+# 本项目全部面向 Linux 设备，工作区也统一 LF，避免 Windows 检出后被转成 CRLF。
+* text=auto eol=lf
+
+*.sh   text eol=lf
+*.py   text eol=lf
+*.js   text eol=lf
+*.json text eol=lf
+*.md   text eol=lf
+*.patch text eol=lf
+LICENSE text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+
+# 无扩展名的脚本与二进制
+files/inject/usr-bin/wireguard_watchdog text eol=lf
+files/inject/rpcd-ucode/luci.wireguard  text eol=lf
+ref/O25_wireguard_watchdog              text eol=lf
+ref/P4_ucode_luci.wireguard             text eol=lf
+bin/wg            binary
+bin/boringtun-cli binary
+*.tar.gz          binary
