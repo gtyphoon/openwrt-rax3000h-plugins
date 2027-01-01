@@ -68,10 +68,9 @@ boringtun 是 BSD-3-Clause，分发二进制需保留其版权声明与许可证
 
 可选的原厂扩展模块（CPU 调频、温控、L3/组播/VXLAN/HSLINK 共 12 个 `.ko`）同样
 **不随本仓库或 Release 分发**；`hwaccel/extract_vendor_ko.py` 可在本机从用户自己的原厂
-固件备份（UBI 分区 bin / SquashFS / tar / 解包目录）中提取到 `hwaccel/vendor-ko/`
-（已排除在版本控制之外），`hwaccel/deploy.py` 也可用 `--ko-dir` 直接指向已有解包目录，
-部署时再推送到设备 `/plugins/hwaccel/ko/`。这些模块的版权归设备厂商/原厂固件权利人所有，
-使用者需自行确认其固件备份的合法来源与用途。
+固件备份 `mtd13-rootfsa.bin` 中提取到 `hwaccel/vendor-ko/`（已排除在版本控制之外），
+部署时由 `hwaccel/deploy.py` 推送到设备 `/plugins/hwaccel/ko/`。这些模块的版权归设备厂商/
+原厂固件权利人所有，使用者需自行确认其固件备份的合法来源与用途。
 
 ## 本项目自身代码
 

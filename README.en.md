@@ -56,16 +56,11 @@ python hwaccel/deploy.py         --host 192.168.77.1 --password root   # Hardwar
 ```
 
 The optional CPU scaling / thermal / L3 / multicast / VXLAN / HSLINK extensions need 12
-`.ko` files extracted from your own original firmware (not included in this repo or Release;
-see `NOTICE.md`). Three ways to provide them:
-
-- **Point to existing files**: `--ko-dir /path/to/original-rootfs` (no copy needed)
-- **Auto-extract**: `python hwaccel/extract_vendor_ko.py` from `mtd13-rootfsa.bin`,
-  `rootfsa.squashfs`, `rootfsa-rootfs.tar.gz`, or an unpacked rootfs into `hwaccel/vendor-ko/`
-- **Manual**: put the 12 `.ko` files in `hwaccel/vendor-ko/`
-
-`deploy.py` also auto-runs extraction when modules are missing; the base cockpit works
-without them. See [hwaccel/README.md](hwaccel/README.md).
+`.ko` files from your own original firmware (not included in this repo or Release; see
+`NOTICE.md`). When `hwaccel/vendor-ko/` is incomplete, `deploy.py` automatically extracts
+them from the sibling `rax3000h-flasher/backup/mtd13-rootfsa.bin` into `hwaccel/vendor-ko/`
+before pushing to the device. Standalone: `python hwaccel/extract_vendor_ko.py [--from backup]`.
+See [hwaccel/README.md](hwaccel/README.md).
 
 Hard-refresh LuCI (Ctrl+F5) afterwards to see the new entries. Configuration and usage
 for each module are in its own README.
