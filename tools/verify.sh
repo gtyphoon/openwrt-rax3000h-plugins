@@ -15,9 +15,11 @@ echo "===== 1. bind mount 注入 ====="
 # /proc/mounts 里 bind 的设备名是底层文件系统（tmpfs），认不出来源；
 # 必须看 mountinfo 第 4 列的「文件系统内根路径」。
 # 排除 //deleted：那是 umount -l 之后尚未释放的残留条目，已不生效，重启即消失。
-n=$(awk '$4 ~ /^\/\.wg-luci\// && $4 !~ /\/\/deleted/ {c++} END{print c+0}' /proc/self/mountinfo)
+# 同一路径被重复叠挂时（宽挂载盖住后由 boot 重建），mountinfo 会同时列出生效的上层
+# 和已看不见的下层；按「每路径取最上层（最后一条）」统计真正生效的挂载数。
+n=$(awk '$4 ~ /^\/\.wg-luci\// { top[$5] = ($4 !~ /\/\/deleted/) } END{c=0; for (p in top) if (top[p]) c++; print c}' /proc/self/mountinfo)
 chk "7 处 bind mount" "$n" "7"
-awk '$4 ~ /^\/\.wg-luci\// && $4 !~ /\/\/deleted/ {print "    " $4 " -> " $5}' /proc/self/mountinfo
+awk '$4 ~ /^\/\.wg-luci\// && $4 !~ /\/\/deleted/ {print "    " $4 " -> " $5}' /proc/self/mountinfo | sort -u
 d=$(awk '$4 ~ /^\/\.wg-luci\/.*\/\/deleted/ {c++} END{print c+0}' /proc/self/mountinfo)
 [ "$d" -gt 0 ] && echo "    （另有 $d 条惰性拆除残留，不生效，重启后消失）"
 
