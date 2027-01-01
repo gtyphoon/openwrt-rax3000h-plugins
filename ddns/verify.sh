@@ -53,8 +53,9 @@ chk "开机 enable"             "[ -e /etc/rc.d/S95ddns ]"
 chk "hotplug 95-ddns"         "[ -x /etc/hotplug.d/iface/95-ddns ]"
 chk "/etc/config/ddns 存在"   "[ -f /etc/config/ddns ]"
 chk "uci 读取 global"         "[ \"\$(uci -q get ddns.global.ddns_loglines)\" = 250 ]"
-# 默认配置的两个示例段未启用，不应有进程在跑
-chk "当前无 ddns 实例在跑"    "! pidof dynamic_dns_updater.sh >/dev/null 2>&1"
+# 功能测试用的临时探针（ddns.probe 段 / ddns-probe*.txt / probe.log）不应残留；
+# 用户自己启用的服务段在跑是正常的，不做“无进程”检查
+chk "无测试探针残留"           "[ -z \"\$(uci -q get ddns.probe)\" ] && ! ls /www/luci-static/ddns-probe*.txt /var/log/ddns/probe.log >/dev/null 2>&1"
 
 echo
 echo "===== 5. LuCI 静态资源服务 ====="
