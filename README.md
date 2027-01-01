@@ -31,6 +31,10 @@
 
 ## 快速开始
 
+下载完整发布包（含二进制、注入层、工具、构建脚本与已打补丁的上游源码）：
+**[Releases → wireguard-luci-rax3000h-release.zip](https://github.com/gtyphoon/openwrt-userland-wireguard/releases/latest)**。
+也可以直接 clone 本仓库，内容相同。
+
 设备需已有 `/plugins/wg/bin/wg` 与 `/plugins/wg/bin/boringtun-cli`
 （本仓库 `bin/` 提供预编译版；`src/` 是打了补丁的完整上游源码，
 `build/build.sh` 可直接用它复现，无需联网取源码）。
