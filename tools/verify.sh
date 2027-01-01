@@ -142,7 +142,29 @@ for u in protocol/wireguard.js view/wireguard/status.js ; do
         && pass "$u" || fail "$u 取不到"
 done
 
-echo "===== 11. 空间 ====="
+echo "===== 11. 原始文件完整性 ====="
+# 只查「自己注入的文件在不在」是不够的：合并区若从残缺的可见树复制，
+# 会把原始 LuCI 文件弄丢（实测丢过 87 个，登录直接 404），而注入项却全绿。
+# 这里对 / 做非递归 bind 取只读底层原貌，逐目录比对原始文件是否仍在。
+RO=/tmp/.ro-root
+mkdir -p $RO 2>/dev/null
+grep -qs " $RO " /proc/mounts || mount --bind / $RO 2>/dev/null
+if [ -f "$RO/etc/openwrt_release" ]; then
+    lost=0
+    for d in /lib/netifd/proto /www/luci-static/resources/protocol \
+             /www/luci-static/resources/view /usr/share/luci/menu.d \
+             /usr/share/rpcd/ucode /usr/share/rpcd/acl.d /usr/bin
+    do
+        for f in $(ls -1 "$RO$d" 2>/dev/null); do
+            [ -e "$d/$f" ] || { lost=$((lost+1)); echo "    丢失 $d/$f"; }
+        done
+    done
+    chk "底层原始文件无丢失" "$lost" "0"
+else
+    fail "无法建立只读底层视图，跳过完整性比对"
+fi
+
+echo "===== 12. 空间 ====="
 df -h /plugins /tmp | sed 's/^/    /'
 
 echo
