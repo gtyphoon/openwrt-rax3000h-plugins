@@ -22,21 +22,46 @@ python hwaccel/deploy.py --host 192.168.77.1 --password root
 ### 原厂扩展模块（CPU 调频 / 温控 / L3 / 组播 / VXLAN / HSLINK）
 
 这 12 个 `.ko` 的版权归设备厂商所有，**本仓库与 Release 不随附**（见 `NOTICE.md`）。
-请从你自己的原厂固件备份/解包目录中提取，放到 `hwaccel/vendor-ko/`
-（已加入 `.gitignore`），或放到任意目录后用 `--ko-dir` 指定：
+可任选一种方式提供：
+
+**方式 A：直接指定已有原厂文件路径（无需复制）**
 
 ```sh
-# 原厂固件中的位置：/lib/hisilicon/ko/ 与 /lib/modules/5.10.0/
-# 需要的 12 个文件：
-#   hi_efuse.ko hi_kpmupwm.ko pwm-regulator.ko hi_clk_corrector.ko hi_cpufreq.ko
-#   hi_kcfe_lrn_l3.ko hi_kcfe_lrn_mc.ko hi_kcfe_mc_list.ko hi_kcfe_lrn_vxlan.ko hi_khslink.ko
-#   hi_knet_cdev.ko hi_tvsensor.ko
+# 指向已经解包的原厂 rootfs 或含 .ko 的目录即可，deploy.py 会递归查找并推送
 python hwaccel/deploy.py --host 192.168.77.1 --password root --ko-dir /path/to/original-rootfs/lib
+# 或指向本机已有的原厂模块目录（如 原厂固件分析/modules）
+python hwaccel/deploy.py --host 192.168.77.1 --password root --ko-dir ../原厂固件分析/modules
 ```
 
-`deploy.py` 会自动在 `--ko-dir`、`HWACCEL_KO_DIR`、`hwaccel/vendor-ko/` 以及仓库同级的
-`../原厂固件分析/modules/` 中递归寻找；找到的模块推送到设备 `/plugins/hwaccel/ko/`
-（约 160 KB），**不会写进仓库**。缺少模块时仍会安装基础页面与实时驾驶舱，
+`deploy.py` 不传 `--ko-dir` 时也会自动搜索 `hwaccel/vendor-ko/`、`HWACCEL_KO_DIR`、
+`../../原厂固件分析/modules/`；缺失时再自动尝试方式 B 提取。`--no-extract-ko` 可关闭自动提取。
+
+**方式 B：从原厂固件备份自动提取到 `hwaccel/vendor-ko/`**
+
+```sh
+python hwaccel/extract_vendor_ko.py
+# 或明确指定来源（可重复；支持 rootfs 目录、tar.gz、squashfs、mtd13-rootfsa.bin、备份目录）
+python hwaccel/extract_vendor_ko.py --from /path/to/mtd13-rootfsa.bin
+```
+
+- 不传 `--from` 时自动查找仓库同级的 `rax3000h-flasher/backup/mtd13-rootfsa.bin`、
+  `原厂固件分析/extracted/rootfsa.squashfs`、`rootfsa-rootfs.tar.gz`、`原厂固件分析/modules/`；
+- 只从你自己的原厂固件中提取这 12 个文件，输出到 `hwaccel/vendor-ko/`（已加入 `.gitignore`）；
+- UBI 分区备份在脚本内解析出 SquashFS，再调用 `unsquashfs` 只取这 12 个文件；
+  Linux 需装 `squashfs-tools`，Windows 自动调用 WSL 里的 `unsquashfs`；
+  直接给已解包目录或 `rootfsa-rootfs.tar.gz` 则不需要 `unsquashfs`。
+
+需要的 12 个文件（原厂位置：`/lib/hisilicon/ko/` 与 `/lib/modules/5.10.0/`）：
+`hi_efuse.ko` `hi_kpmupwm.ko` `pwm-regulator.ko` `hi_clk_corrector.ko` `hi_cpufreq.ko`
+`hi_kcfe_lrn_l3.ko` `hi_kcfe_lrn_mc.ko` `hi_kcfe_mc_list.ko` `hi_kcfe_lrn_vxlan.ko` `hi_khslink.ko`
+`hi_knet_cdev.ko` `hi_tvsensor.ko`。
+
+> 当前 OpenWrt rootfs（`/lib/hisilicon/ko` 仅 18 个基础模块、`/lib/modules/5.10.0` 仅 2 个）
+> **不包含**这 12 个扩展模块，因此不能在路由器上直接 `insmod` 系统自带路径；
+> 需要由电脑侧推送并保存在设备持久区 `/plugins/hwaccel/ko/`（约 160 KB）。
+
+`deploy.py` 找到的模块推送到设备 `/plugins/hwaccel/ko/`，
+**不会写进仓库**。缺少模块时仍会安装基础页面与实时驾驶舱，
 只是调频/温控/扩展能力显示“未加载”。
 
 开机加载由 `vendor-extra.sh` 完成：`hwaccel-boot.sh` 异步启动它（等待基础转发模块最多

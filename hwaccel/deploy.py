@@ -10,11 +10,13 @@ bind mount 注入。基础加速驱动（hi_kcfe_lrn / hi_lsw_pfe 等）由原�
 
 原厂扩展模块（CPU 调频、温控、L3/组播/VXLAN/HSLINK）的 .ko 版权归设备厂商，
 本仓库与 Release 不随附。脚本会自动在以下位置寻找这 12 个 .ko：
-  1. --ko-dir（会递归查找）
+  1. --ko-dir（会递归查找；直接指向原厂解包目录即可，无需复制）
   2. 环境变量 HWACCEL_KO_DIR
   3. hwaccel/vendor-ko/
-  4. 仓库同级目录 ../原厂固件分析/modules/（本机分析目录）
-找不到模块时仍会安装基础页面与实时驾驶舱，只是扩展能力不可用。
+  4. 仓库同级目录 ../原厂固件分析/modules/ 与 ../rax3000h-flasher/backup/
+找不到时自动调用 extract_vendor_ko.py，从本机原厂备份（mtd13-rootfsa.bin、解包
+rootfs / tar / squashfs）提取到 hwaccel/vendor-ko/（已在 .gitignore）。仍找不到则
+只安装基础页面与实时驾驶舱，扩展能力显示未加载。
 传输为裸二进制直传 + md5 校验，不依赖远端额外工具。
 """
 import argparse
@@ -25,23 +27,11 @@ import sys
 import paramiko
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-INJ = os.path.join(HERE, "inject")
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+from extract_vendor_ko import REQUIRED_KO, ensure_vendor_ko  # noqa: E402
 
-# 原厂扩展模块（依赖顺序与 vendor-extra.sh 一致）
-REQUIRED_KO = [
-    "hi_efuse.ko",
-    "hi_kpmupwm.ko",
-    "pwm-regulator.ko",
-    "hi_clk_corrector.ko",
-    "hi_cpufreq.ko",
-    "hi_kcfe_lrn_l3.ko",
-    "hi_kcfe_lrn_mc.ko",
-    "hi_kcfe_mc_list.ko",
-    "hi_kcfe_lrn_vxlan.ko",
-    "hi_khslink.ko",
-    "hi_knet_cdev.ko",
-    "hi_tvsensor.ko",
-]
+INJ = os.path.join(HERE, "inject")
 
 DEFAULT_KO_DIRS = [
     os.path.join(HERE, "vendor-ko"),
@@ -131,12 +121,24 @@ def main():
     ap.add_argument("--user", default="root")
     ap.add_argument("--password", default="root")
     ap.add_argument("--ko-dir", default=None,
-                    help="原厂 .ko 所在目录（递归查找）；默认自动搜索 vendor-ko 与 ../原厂固件分析/modules")
+                    help="原厂 .ko 所在目录（递归查找）；默认自动搜索 vendor-ko / 原厂分析目录，缺失时自动提取")
+    ap.add_argument("--no-extract-ko", action="store_true",
+                    help="禁止自动从本机原厂固件备份提取 .ko 到 hwaccel/vendor-ko/")
     ap.add_argument("--no-install", action="store_true")
     a = ap.parse_args()
 
     if a.ko_dir and not os.path.isdir(a.ko_dir):
         ap.error(f"--ko-dir 不存在: {a.ko_dir}")
+
+    if not a.ko_dir and not a.no_extract_ko:
+        probe = find_ko_files(None)
+        if len(probe) < len(REQUIRED_KO):
+            print("=== 自动提取原厂扩展模块 ===")
+            try:
+                ensure_vendor_ko(os.path.join(HERE, "vendor-ko"))
+            except Exception as e:
+                print(f"  自动提取失败: {e}")
+            print()
 
     c = connect(a.host, a.user, a.password)
     print(f"connected {a.user}@{a.host}\n")

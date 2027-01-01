@@ -50,9 +50,16 @@ python ddns/deploy.py            --host 192.168.77.1 --password root   # DDNS
 python hwaccel/deploy.py         --host 192.168.77.1 --password root   # 硬件加速
 ```
 
-硬件加速的 CPU 调频/温控/L3/组播/VXLAN/HSLINK 扩展需要从你自己的原厂固件提取 12 个
-`.ko`（仓库与 Release 不随附，见 `NOTICE.md`），放到 `hwaccel/vendor-ko/` 或用
-`--ko-dir` 指定；缺失时基础驾驶舱仍可正常使用。详见 [hwaccel/README.md](hwaccel/README.md)。
+硬件加速的 CPU 调频/温控/L3/组播/VXLAN/HSLINK 扩展需要从你自己的原厂固件提供 12 个
+`.ko`（仓库与 Release 不随附，见 `NOTICE.md`）。`deploy.py` 支持三种方式：
+
+- **直接指定路径**：`--ko-dir /path/to/original-rootfs`（或已有 `.ko` 目录），无需复制
+- **自动提取**：`python hwaccel/extract_vendor_ko.py` 从原厂备份 `mtd13-rootfsa.bin` /
+  `rootfsa.squashfs` / `rootfsa-rootfs.tar.gz` / 解包目录提取到 `hwaccel/vendor-ko/`
+- **手动放置**：把 12 个 `.ko` 放到 `hwaccel/vendor-ko/`
+
+`deploy.py` 发现模块缺失时会自动尝试提取；缺失时基础驾驶舱仍可正常使用。
+详见 [hwaccel/README.md](hwaccel/README.md)。
 
 装完刷新 LuCI（Ctrl+F5）即见对应菜单。各模块的配置与用法见自己的 README。
 
