@@ -18,7 +18,7 @@
 //
 // 只读与写入都走 ucode 的 fs.readfile / fs.writefile，rpcd 以 root 运行。
 
-import { readfile, writefile, access } from 'fs';
+import { readfile, writefile, access, popen } from 'fs';
 
 const PATH = {
 	enable:      '/proc/hsan/cfe/lrn/enable',
@@ -348,6 +348,37 @@ function parseThermal() {
 	return res;
 }
 
+// WiFi 温度由 hi5622v100_wifi 私有 ioctl 提供：iwpriv <vap> get_temp -> "vap0 get_temp:56"
+// RAX3000H 驱动第一个 2.4G VAP 为 vap0、第一个 5G VAP 为 vap8（rax_base 0/8）
+function readWifiTemp(iface) {
+	let p = null;
+	try {
+		if (!exists('/sys/class/net/' + iface))
+			return null;
+		p = popen(`/bin/iwpriv ${iface} get_temp 2>/dev/null`, 'r');
+		if (!p)
+			return null;
+		const s = p.read('all') ?? '';
+		p.close();
+		p = null;
+		const m = match(s, /get_temp:\s*(-?[0-9]+)/);
+		return m ? +m[1] : null;
+	} catch (e) {
+		try { if (p) p.close(); } catch (e2) {}
+		return null;
+	}
+}
+
+function parseWifiTemps() {
+	const t24 = readWifiTemp('vap0');
+	const t5 = readWifiTemp('vap8');
+	return {
+		available: (t24 != null || t5 != null),
+		band24: t24,
+		band5: t5
+	};
+}
+
 function parseExtras() {
 	const l3f = parseAccFail(readText(PATH.l3_fail));
 	const mcf = parseAccFail(readText(PATH.mc_fail));
@@ -417,6 +448,7 @@ function collect(includeFlows) {
 
 	res.cpufreq = parseCpufreq();
 	res.thermal = parseThermal();
+	res.wifitemp = parseWifiTemps();
 	res.libs = parseLibs(readText(PATH.dump_lib));
 	res.extras = parseExtras();
 

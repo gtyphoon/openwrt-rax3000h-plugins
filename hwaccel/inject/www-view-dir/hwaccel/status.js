@@ -204,9 +204,10 @@ var viewCSS = `
 .hw-kpi-napt{border-top-color:var(--hw-ok)}
 .hw-kpi-flows{border-top-color:#9333ea}
 .hw-kpi-tbl{border-top-color:#d97706}
-.hw-plat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.hw-plat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px}
 .hw-kpi-cpu{border-top-color:#0ea5e9}
 .hw-kpi-temp{border-top-color:#ef4444}
+.hw-kpi-wifi{border-top-color:#14b8a6}
 .hw-kpi-libs{border-top-color:#8b5cf6}
 .hw-plat-extras{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}
 .hw-plat-ctrl{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding-top:9px;border-top:1px solid var(--hw-bd-low);font-size:12px}
@@ -329,7 +330,7 @@ var viewCSS = `
  .hw-topo-mob{display:flex}
  .hw-tb-sub{max-width:70vw}
  .hw-eng-grid{grid-template-columns:minmax(0,1fr)}
- .hw-plat-grid{grid-template-columns:minmax(0,1fr)}
+ .hw-plat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .hw-kpi-val{font-size:19px}
  .hw-toolbar{padding:10px 12px}
 }
@@ -658,6 +659,7 @@ function buildPlatform() {
 		E('div', { 'class': 'hw-plat-grid' }, [
 			pbox('hw-kpi-cpu', 'CPU 运行频率', 'hw-cpu-badge', 'hw-cpu-val', 'hw-cpu-sub'),
 			pbox('hw-kpi-temp', 'SoC 温度', 'hw-temp-badge', 'hw-temp-val', 'hw-temp-sub'),
+			pbox('hw-kpi-wifi', 'WiFi 温度', 'hw-wifi-badge', 'hw-wifi-val', 'hw-wifi-sub'),
 			pbox('hw-kpi-libs', 'CFE 加速库', 'hw-libs-badge', 'hw-libs-val', 'hw-libs-sub')
 		]),
 		E('div', { 'class': 'hw-plat-extras', 'id': 'hw-ext-badges' }, [
@@ -1606,6 +1608,7 @@ function updateEngines(m) {
 function updatePlatform(m) {
 	var cpu = (m && m.cpufreq) || {};
 	var th = (m && m.thermal) || {};
+	var wifi = (m && m.wifitemp) || {};
 	var libs = (m && m.libs) || [];
 	var ex = (m && m.extras) || {};
 
@@ -1666,6 +1669,27 @@ function updatePlatform(m) {
 		setText('hw-temp-sub', '缺少 hi_tvsensor / hi_knet_cdev 模块或 ko 未部署');
 	}
 
+	// WiFi 2.4G / 5G 温度（hi5622v100_wifi 私有 ioctl）
+	var w24 = wifi.band24;
+	var w5 = wifi.band5;
+	if (w24 != null || w5 != null) {
+		var wvals = [];
+		if (w24 != null) wvals.push(w24);
+		if (w5 != null) wvals.push(w5);
+		var wmax = Math.max.apply(null, wvals);
+		setText('hw-wifi-val', wvals.join(' / ') + ' °C');
+		setBadge('hw-wifi-badge', wmax >= 105 ? '过热' : wmax >= 85 ? '偏热' : '正常',
+			wmax >= 105 ? 'hw-badge-err' : wmax >= 85 ? 'hw-badge-warn' : 'hw-badge-ok');
+		var wsub = [];
+		wsub.push('2.4G ' + (w24 != null ? w24 + '°C' : '--'));
+		wsub.push('5G ' + (w5 != null ? w5 + '°C' : '--'));
+		setText('hw-wifi-sub', wsub.join(' · ') + ' · iwpriv get_temp');
+	} else {
+		setText('hw-wifi-val', '未加载');
+		setBadge('hw-wifi-badge', '--', 'hw-badge-off');
+		setText('hw-wifi-sub', '未检测到 vap0/vap8 温度（WiFi 驱动未启动或接口不存在）');
+	}
+
 	// CFE 加速库列表
 	var libNames = libs.map(function(x) { return x && x.name ? x.name : ''; }).filter(function(x) { return x; });
 	setText('hw-libs-val', libs.length + ' 个');
@@ -1687,8 +1711,11 @@ function updatePlatform(m) {
 	var platSummary = [];
 	if (cpu.available) platSummary.push(fmtFreqKhz(cpu.cur_khz));
 	if (th.available && th.temp_mc != null) platSummary.push((th.temp_mc / 1000).toFixed(1) + '°C');
+	var maxHot = th.temp_mc != null ? th.temp_mc / 1000 : -999;
+	if (wifi.band24 != null) maxHot = Math.max(maxHot, wifi.band24);
+	if (wifi.band5 != null) maxHot = Math.max(maxHot, wifi.band5);
 	if (platSummary.length)
-		setBadge('hw-plat-summary', platSummary.join(' · '), (th.temp_mc != null && th.temp_mc / 1000 >= 85) ? 'hw-badge-warn' : 'hw-badge-ok');
+		setBadge('hw-plat-summary', platSummary.join(' · '), maxHot >= 85 ? 'hw-badge-warn' : 'hw-badge-ok');
 	else
 		setBadge('hw-plat-summary', '扩展模块未加载', 'hw-badge-off');
 }

@@ -16,7 +16,7 @@ exactly like stock OpenWrt.
 | **WireGuard** | Network → Interfaces → protocol "WireGuard VPN", Status → WireGuard, `wg` on the CLI | [wireguard/README.en.md](wireguard/README.en.md) |
 | **MaoFan theme** | MaoFan (猫点饭) LuCI theme + dashboard | [maofan/README.md](maofan/README.md) |
 | **DDNS** | Services → Dynamic DNS (ddns-scripts 2.8.7 + luci-app-ddns + Chinese UI) | [ddns/README.md](ddns/README.md) |
-| **Hardware acceleration** | Status → Hardware Acceleration: live forwarding cockpit (KPIs, topology, trend chart, filterable flow table) + platform health (CPU frequency scaling, SoC thermal, CFE acceleration libraries), with optional vendor modules for CPU scaling/thermal/L3/multicast/VXLAN/HSLINK | [hwaccel/README.md](hwaccel/README.md) |
+| **Hardware acceleration** | Status → Hardware Acceleration: live forwarding cockpit (KPIs, topology, trend chart, filterable flow table) + platform health (CPU frequency scaling, SoC and WiFi 2.4G/5G temperature, CFE acceleration libraries), with optional vendor modules for CPU scaling/thermal/L3/multicast/VXLAN/HSLINK | [hwaccel/README.md](hwaccel/README.md) |
 
 Any module can be installed alone; all four can live together on one device.
 
@@ -71,7 +71,7 @@ for each module are in its own README.
 python tools/rsh.py -f wireguard/tools/verify.sh   # WireGuard, 27 checks
 python tools/rsh.py -f maofan/verify.sh            # MaoFan, 46 checks
 python tools/rsh.py "sh /plugins/ddns/verify.sh"   # DDNS, 53 checks
-python tools/rsh.py -f hwaccel/verify.sh           # Hardware acceleration, 101 checks
+python tools/rsh.py -f hwaccel/verify.sh           # Hardware acceleration, 105 checks
 ```
 
 `tools/rsh.py` is the shared remote-shell helper: `python tools/rsh.py "command"` or

@@ -75,7 +75,7 @@ python hwaccel/extract_vendor_ko.py --from /path/to/mtd13-rootfsa.bin
 
 - **顶部工具条**：刷新时间、加速/老化/引擎状态胶囊、`3s / 5s / 10s` 轮询间隔、暂停与手动刷新
 - **KPI 卡片**：WAN 实时吞吐与包速率、硬件 NAPT 包占比（PFE 转发 vs 上送 CPU）、硬件加速流数与加速率、CFE / LSW IPv4 流表水位
-- **平台健康与原厂扩展**：SoC 温度（正常/偏热/过热）、温控阈值与冷却设备状态；CPU 当前频率/策略/可选频点与在线切换；已注册的 5 个 CFE 加速库；L3 / 组播 / VXLAN / HSLINK 在线胶囊
+- **平台健康与原厂扩展**：SoC 温度（正常/偏热/过热）、温控阈值与冷却设备状态；WiFi 2.4G/5G 温度（`iwpriv vap0/vap8 get_temp`）与告警状态；CPU 当前频率/策略/可选频点与在线切换；已注册的 5 个 CFE 加速库；L3 / 组播 / VXLAN / HSLINK 在线胶囊
 - **实时转发通路**：SVG 拓扑呈现 WAN、LAN 有线、Wi-Fi、LSW PFE、CFE 学习流表、CPU 控制面与 WireGuard wg0；点击任意节点高亮相关链路
 - **实时趋势**：60 点环形采样，可在「吞吐 / 包速率 / NAPT 占比」间切换，仅在有新采样时重绘
 - **接口实时速率**：按 `/proc/net/dev` 前后两次采样差计算各接口双向 Mbps、RX/TX pps 与丢包
@@ -107,6 +107,7 @@ python hwaccel/extract_vendor_ko.py --from /path/to/mtd13-rootfsa.bin
 | `/proc/hsan/cfe/l3` `/mc` `/vxlan` `/hslink`、`/proc/hsan/cfe/table/vxlan_tnl` | 原厂扩展学习/隧道/邻居联动状态（仅展示） |
 | `/sys/devices/system/cpu/cpu0/cpufreq` | CPU 频率、策略、可用频点（可写 `scaling_setspeed`） |
 | `/sys/class/thermal/thermal_zone0`、`cooling_device0` | SoC 温度、阈值与降频冷却设备（只读） |
+| `iwpriv vap0/vap8 get_temp` | WiFi 2.4G/5G 温度（`hi5622v100_wifi` 私有 ioctl，只读） |
 
 ### ubus 接口
 
@@ -118,9 +119,9 @@ python hwaccel/extract_vendor_ko.py --from /path/to/mtd13-rootfsa.bin
 python tools/rsh.py -f hwaccel/verify.sh
 ```
 
-共 101 项，覆盖注入可见性、HTTP 静态资源、`luci.hwaccel` 的 `getStatus` /
+共 105 项，覆盖注入可见性、HTTP 静态资源、`luci.hwaccel` 的 `getStatus` /
 `getMetrics` / `getFlows` / `setCpu` 与 ACL、`/proc/hsan` 与 4 个基础驱动、
-12 个原厂扩展模块、cpufreq/thermal/CFE 库与扩展接口、原厂 sysctl 调优、
+12 个原厂扩展模块、cpufreq/thermal/WiFi 温度/CFE 库与扩展接口、原厂 sysctl 调优、
 写通道幂等回写、开机钩子与 `ko/`、与其它插件共存。
 
 ## 卸载
