@@ -27,7 +27,7 @@ Cortex-A9 **soft-float，无 VFP/NEON**，根为只读 squashfs，**无 overlayf
 
 ---
 
-## 二、两个上游 bug（已修，补丁在 `patches/`）
+## 二、两个上游 bug（已修，补丁在 `wireguard/patches/`）
 
 ### 1. wireguard-tools：无关网卡噪声 + 隧道重复打印
 
@@ -72,7 +72,7 @@ duration_since_tun_start - timers[TimeSessionEstablished]   // = now - 会话建
 
 ## 三、本地改动件（只剩 1 个）
 
-`files/inject/netifd-proto/wireguard.sh`，基于官方 25.12，两处 `USERLAND:` 标注：
+`wireguard/files/inject/netifd-proto/wireguard.sh`，基于官方 25.12，两处 `USERLAND:` 标注：
 
 - 建链路：`ip link add ... type wireguard` → `ctl.sh ensure <iface>`
 - teardown：`ip link del` → `ctl.sh stop <iface>`
