@@ -30,6 +30,12 @@ var callClearFail = rpc.declare({
 	method: 'clearFail'
 });
 
+var callSetCpu = rpc.declare({
+	object: 'luci.hwaccel',
+	method: 'setCpu',
+	params: ['freq_khz']
+});
+
 var PROTO = { '6': 'TCP', '17': 'UDP', '1': 'ICMP', '58': 'ICMPv6' };
 
 var FAIL_META = [
@@ -77,7 +83,9 @@ var state = {
 	portEls: {},
 	failEls: {},
 	ctrlRefs: null,
-	engineRefs: {}
+	cpuRefs: null,
+	engineRefs: {},
+	cpuOptsKey: ''
 };
 
 var COLORS = {
@@ -196,6 +204,12 @@ var viewCSS = `
 .hw-kpi-napt{border-top-color:var(--hw-ok)}
 .hw-kpi-flows{border-top-color:#9333ea}
 .hw-kpi-tbl{border-top-color:#d97706}
+.hw-plat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.hw-kpi-cpu{border-top-color:#0ea5e9}
+.hw-kpi-temp{border-top-color:#ef4444}
+.hw-kpi-libs{border-top-color:#8b5cf6}
+.hw-plat-extras{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}
+.hw-plat-ctrl{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding-top:9px;border-top:1px solid var(--hw-bd-low);font-size:12px}
 .hw-kpi-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .hw-kpi-lbl{font-size:11.5px;color:var(--hw-muted);font-weight:600}
 .hw-kpi-val{font-size:21px;font-weight:700;line-height:1.15;color:var(--hw-fg);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -315,6 +329,7 @@ var viewCSS = `
  .hw-topo-mob{display:flex}
  .hw-tb-sub{max-width:70vw}
  .hw-eng-grid{grid-template-columns:minmax(0,1fr)}
+ .hw-plat-grid{grid-template-columns:minmax(0,1fr)}
  .hw-kpi-val{font-size:19px}
  .hw-toolbar{padding:10px 12px}
 }
@@ -398,6 +413,14 @@ function fmtBytes(b) {
 	if (b >= 1024)
 		return (b / 1024).toFixed(1) + ' KiB';
 	return b + ' B';
+}
+
+function fmtFreqKhz(khz) {
+	if (khz === null || khz === undefined || !isFinite(khz))
+		return '--';
+	if (khz >= 1000000)
+		return (khz / 1000000).toFixed(2) + ' GHz';
+	return (khz / 1000).toFixed(0) + ' MHz';
 }
 
 function fmtClock(d) {
@@ -600,6 +623,56 @@ function buildKpis() {
 		kpi('hw-kpi-tbl', 'CFE 流表水位', 'hw-kpi-tbl-val',
 			E('span', { 'class': 'hw-badge hw-badge-off', 'id': 'hw-kpi-tbl-badge' }, [ '占用' ]),
 			'hw-kpi-tbl-sub', tblBar)
+	]);
+}
+
+function buildPlatform() {
+	function pbox(cls, label, badgeId, valId, subId) {
+		return E('div', { 'class': 'hw-kpi ' + cls }, [
+			E('div', { 'class': 'hw-kpi-top' }, [
+				E('span', { 'class': 'hw-kpi-lbl' }, [ label ]),
+				E('span', { 'class': 'hw-badge hw-badge-off', 'id': badgeId }, [ '--' ])
+			]),
+			E('div', { 'class': 'hw-kpi-val', 'id': valId }, [ '--' ]),
+			E('div', { 'class': 'hw-kpi-sub', 'id': subId }, [ '等待读取…' ])
+		]);
+	}
+	var sel = E('select', { 'class': 'hw-sel', 'id': 'hw-cpu-sel' }, [
+		E('option', { 'value': '' }, [ '读取中…' ])
+	]);
+	var btn = E('button', {
+		'class': 'hw-btn hw-btn-pri',
+		'id': 'hw-cpu-apply',
+		'click': function() { applyCpu(); }
+	}, [ '应用频点' ]);
+	state.cpuRefs = { sel: sel, btn: btn };
+
+	return E('div', { 'class': 'hw-card', 'id': 'hw-platform-card' }, [
+		E('div', { 'class': 'hw-card-hdr' }, [
+			E('div', {}, [
+				E('div', { 'class': 'hw-card-title' }, [ '平台健康与原厂扩展' ]),
+				E('div', { 'class': 'hw-card-sub' }, [ 'CPU 调频 · SoC 温控 · 原厂 CFE 加速库（hi_cpufreq / hi_tvsensor / hi_kcfe_lrn_*）' ])
+			]),
+			E('span', { 'class': 'hw-badge hw-badge-off', 'id': 'hw-plat-summary' }, [ '--' ])
+		]),
+		E('div', { 'class': 'hw-plat-grid' }, [
+			pbox('hw-kpi-cpu', 'CPU 运行频率', 'hw-cpu-badge', 'hw-cpu-val', 'hw-cpu-sub'),
+			pbox('hw-kpi-temp', 'SoC 温度', 'hw-temp-badge', 'hw-temp-val', 'hw-temp-sub'),
+			pbox('hw-kpi-libs', 'CFE 加速库', 'hw-libs-badge', 'hw-libs-val', 'hw-libs-sub')
+		]),
+		E('div', { 'class': 'hw-plat-extras', 'id': 'hw-ext-badges' }, [
+			E('span', { 'class': 'hw-badge hw-badge-off', 'id': 'hw-ext-l3' }, [ 'L3 --' ]),
+			E('span', { 'class': 'hw-badge hw-badge-off', 'id': 'hw-ext-mc' }, [ '组播 --' ]),
+			E('span', { 'class': 'hw-badge hw-badge-off', 'id': 'hw-ext-vxlan' }, [ 'VXLAN --' ]),
+			E('span', { 'class': 'hw-badge hw-badge-off', 'id': 'hw-ext-hslink' }, [ 'HSLINK --' ])
+		]),
+		E('div', { 'class': 'hw-plat-ctrl' }, [
+			E('div', {}, [
+				E('div', { 'class': 'hw-ctrl-title' }, [ 'CPU 运行频点' ]),
+				E('div', { 'class': 'hw-ctrl-desc' }, [ '写入 scaling_setspeed（userspace）；选择保存在 /plugins/hwaccel/cpu_freq，开机自动恢复。' ])
+			]),
+			E('div', { 'class': 'hw-ctrl-right' }, [ sel, btn ])
+		])
 	]);
 }
 
@@ -1004,6 +1077,7 @@ function buildRoot() {
 	return E('div', { 'class': 'hwaccel-root', 'id': 'hwaccel-root' }, [
 		buildToolbar(),
 		buildKpis(),
+		buildPlatform(),
 		E('div', { 'class': 'hw-grid-3-2' }, [
 			buildTopology(),
 			buildTrend()
@@ -1529,6 +1603,113 @@ function updateEngines(m) {
 	setBadge('hw-eng-summary', modCount + ' / 4 模块已加载', modCount == 4 ? 'hw-badge-ok' : 'hw-badge-warn');
 }
 
+function updatePlatform(m) {
+	var cpu = (m && m.cpufreq) || {};
+	var th = (m && m.thermal) || {};
+	var libs = (m && m.libs) || [];
+	var ex = (m && m.extras) || {};
+
+	// CPU 频率
+	if (cpu.available) {
+		setText('hw-cpu-val', fmtFreqKhz(cpu.cur_khz));
+		setBadge('hw-cpu-badge', cpu.governor || '未知策略', 'hw-badge-pri');
+		var fq = (cpu.freqs || []).map(function(k) { return Math.round(k / 1000); }).join(' / ');
+		setText('hw-cpu-sub', '可用 ' + (fq || '--') + ' MHz' + (cpu.driver ? ' · ' + cpu.driver : ''));
+	} else {
+		setText('hw-cpu-val', '未加载');
+		setBadge('hw-cpu-badge', 'hi_cpufreq', 'hw-badge-off');
+		setText('hw-cpu-sub', '缺少 hi_cpufreq 模块或 ko 未部署');
+	}
+	if (state.cpuRefs) {
+		var refs = state.cpuRefs;
+		if (!cpu.available) {
+			if (state.cpuOptsKey !== 'na') {
+				dom.content(refs.sel, [ E('option', { 'value': '' }, [ 'hi_cpufreq 未加载' ]) ]);
+				state.cpuOptsKey = 'na';
+			}
+			refs.sel.disabled = true;
+			refs.btn.disabled = true;
+		} else {
+			var freqs = cpu.freqs || [];
+			var key = freqs.join(',');
+			if (state.cpuOptsKey !== key) {
+				dom.content(refs.sel, freqs.map(function(k) {
+					return E('option', { 'value': String(k) }, [ fmtFreqKhz(k) ]);
+				}));
+				state.cpuOptsKey = key;
+			}
+			refs.sel.disabled = freqs.length === 0;
+			refs.btn.disabled = freqs.length === 0;
+			if (document.activeElement !== refs.sel && cpu.cur_khz != null && freqs.indexOf(+cpu.cur_khz) >= 0)
+				refs.sel.value = String(cpu.cur_khz);
+		}
+	}
+
+	// SoC 温度与降频冷却设备
+	if (th.available && th.temp_mc != null) {
+		var tc = th.temp_mc / 1000;
+		setText('hw-temp-val', tc.toFixed(1) + ' °C');
+		setBadge('hw-temp-badge', tc >= 105 ? '过热' : tc >= 85 ? '偏热' : '正常',
+			tc >= 105 ? 'hw-badge-err' : tc >= 85 ? 'hw-badge-warn' : 'hw-badge-ok');
+		var parts = [];
+		if (th.trip_passive_mc != null) parts.push('被动 ' + Math.round(th.trip_passive_mc / 1000) + '°C');
+		if (th.trip_critical_mc != null) parts.push('临界 ' + Math.round(th.trip_critical_mc / 1000) + '°C');
+		if (th.cooling) {
+			parts.push((th.cooling.type || 'cooling') + ' ' +
+				(th.cooling.cur != null ? th.cooling.cur : '-') + '/' +
+				(th.cooling.max != null ? th.cooling.max : '-'));
+		}
+		setText('hw-temp-sub', parts.join(' · ') || 'thermal_zone0');
+	} else {
+		setText('hw-temp-val', '未加载');
+		setBadge('hw-temp-badge', 'hi_tvsensor', 'hw-badge-off');
+		setText('hw-temp-sub', '缺少 hi_tvsensor / hi_knet_cdev 模块或 ko 未部署');
+	}
+
+	// CFE 加速库列表
+	var libNames = libs.map(function(x) { return x && x.name ? x.name : ''; }).filter(function(x) { return x; });
+	setText('hw-libs-val', libs.length + ' 个');
+	setBadge('hw-libs-badge', libs.length ? '已注册' : '未注册', libs.length ? 'hw-badge-ok' : 'hw-badge-off');
+	setText('hw-libs-sub', libNames.length ? libNames.join(' · ') : '未读取到 /proc/hsan/cfe/lrn/dump_lib');
+
+	// 原厂扩展能力胶囊
+	if (ex.l3) setBadge('hw-ext-l3', 'L3 在线 · 检查 ' + fmtNum(ex.l3_check || 0), 'hw-badge-ok');
+	else setBadge('hw-ext-l3', 'L3 未加载', 'hw-badge-off');
+	if (ex.mc) setBadge('hw-ext-mc', '组播' + (ex.mc_enable == 1 ? '已启用' : '已加载') + ' · 检查 ' + fmtNum(ex.mc_check || 0), ex.mc_enable == 1 ? 'hw-badge-ok' : 'hw-badge-warn');
+	else setBadge('hw-ext-mc', '组播未加载', 'hw-badge-off');
+	if (ex.vxlan) {
+		var vt = ex.vxlan_tnl || { total: 0, alloc: 0 };
+		setBadge('hw-ext-vxlan', 'VXLAN 在线 · 隧道 ' + fmtNum(vt.alloc) + '/' + fmtNum(vt.total), 'hw-badge-ok');
+	} else setBadge('hw-ext-vxlan', 'VXLAN 未加载', 'hw-badge-off');
+	if (ex.hslink) setBadge('hw-ext-hslink', 'HSLINK 在线 · 周期 ' + (ex.hslink_period != null ? ex.hslink_period + 's' : '--'), 'hw-badge-ok');
+	else setBadge('hw-ext-hslink', 'HSLINK 未加载', 'hw-badge-off');
+
+	var platSummary = [];
+	if (cpu.available) platSummary.push(fmtFreqKhz(cpu.cur_khz));
+	if (th.available && th.temp_mc != null) platSummary.push((th.temp_mc / 1000).toFixed(1) + '°C');
+	if (platSummary.length)
+		setBadge('hw-plat-summary', platSummary.join(' · '), (th.temp_mc != null && th.temp_mc / 1000 >= 85) ? 'hw-badge-warn' : 'hw-badge-ok');
+	else
+		setBadge('hw-plat-summary', '扩展模块未加载', 'hw-badge-off');
+}
+
+function applyCpu() {
+	var refs = state.cpuRefs;
+	if (!refs || !refs.sel || !refs.sel.value) return;
+	var freq = refs.sel.value;
+	refs.btn.disabled = true;
+	return callSetCpu(freq).then(function(res) {
+		if (!res || !res.ok)
+			throw new Error(res && res.error ? res.error : '设置失败');
+		ui.addNotification(null, E('p', [ 'CPU 频点已设为 ' + fmtFreqKhz(res.freq_khz) ]), 'info');
+		return refresh();
+	}).catch(function(e) {
+		ui.addNotification(null, E('p', [ '设置 CPU 频点失败：' + (e && e.message ? e.message : String(e)) ]), 'error');
+	}).then(function() {
+		if (refs.btn) refs.btn.disabled = false;
+	});
+}
+
 function updateControls(m) {
 	if (!state.ctrlRefs) return;
 	var en = m && m.enable == 1;
@@ -1749,6 +1930,7 @@ function refreshLive() {
 		pushTrend(live);
 		updateToolbar(m, ts);
 		updateKpis(m, live);
+		updatePlatform(m);
 		updatePorts(m, live);
 		updateTopology(m, live);
 		updateEngines(m);
@@ -1850,6 +2032,7 @@ return view.extend({
 		state.portKey = '';
 		state.portEls = {};
 		state.failEls = {};
+		state.cpuOptsKey = '';
 		bindGlobalEvents();
 
 		var root = buildRoot();

@@ -8,7 +8,7 @@
 		},
 		"write": {
 			"ubus": {
-				"luci.hwaccel": [ "setConfig", "flush", "clearFail" ]
+				"luci.hwaccel": [ "setConfig", "flush", "clearFail", "setCpu" ]
 			}
 		}
 	}

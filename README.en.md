@@ -16,7 +16,7 @@ exactly like stock OpenWrt.
 | **WireGuard** | Network → Interfaces → protocol "WireGuard VPN", Status → WireGuard, `wg` on the CLI | [wireguard/README.en.md](wireguard/README.en.md) |
 | **MaoFan theme** | MaoFan (猫点饭) LuCI theme + dashboard | [maofan/README.md](maofan/README.md) |
 | **DDNS** | Services → Dynamic DNS (ddns-scripts 2.8.7 + luci-app-ddns + Chinese UI) | [ddns/README.md](ddns/README.md) |
-| **Hardware acceleration** | Status → Hardware Acceleration: live forwarding cockpit (throughput/NAPT/flow KPIs, topology, trend chart, filterable flow table) | [hwaccel/README.md](hwaccel/README.md) |
+| **Hardware acceleration** | Status → Hardware Acceleration: live forwarding cockpit (KPIs, topology, trend chart, filterable flow table) + platform health (CPU frequency scaling, SoC thermal, CFE acceleration libraries), with optional vendor modules for CPU scaling/thermal/L3/multicast/VXLAN/HSLINK | [hwaccel/README.md](hwaccel/README.md) |
 
 Any module can be installed alone; all four can live together on one device.
 
@@ -28,7 +28,7 @@ Any module can be installed alone; all four can live together on one device.
 | Need | Detail |
 |---|---|
 | Device | RAX3000H with the firmware above |
-| Free space in `/plugins` | WireGuard ~1.4 MB, MaoFan ~0.8 MB, DDNS ~0.2 MB, Hardware acceleration <0.1 MB |
+| Free space in `/plugins` | WireGuard ~1.4 MB, MaoFan ~0.8 MB, DDNS ~0.2 MB, Hardware acceleration <0.1 MB (plus ~0.16 MB for your own vendor `.ko` files) |
 | Device SSH | root password (scripts default to `root/root`) |
 | Your computer | Python 3.8+ with `paramiko` |
 
@@ -55,6 +55,11 @@ python ddns/deploy.py            --host 192.168.77.1 --password root   # DDNS
 python hwaccel/deploy.py         --host 192.168.77.1 --password root   # Hardware acceleration
 ```
 
+The optional CPU scaling / thermal / L3 / multicast / VXLAN / HSLINK extensions need 12
+`.ko` files extracted from your own original firmware (not included in this repo or Release;
+see `NOTICE.md`). Put them in `hwaccel/vendor-ko/` or pass `--ko-dir`; the base cockpit works
+without them. See [hwaccel/README.md](hwaccel/README.md).
+
 Hard-refresh LuCI (Ctrl+F5) afterwards to see the new entries. Configuration and usage
 for each module are in its own README.
 
@@ -64,7 +69,7 @@ for each module are in its own README.
 python tools/rsh.py -f wireguard/tools/verify.sh   # WireGuard, 27 checks
 python tools/rsh.py -f maofan/verify.sh            # MaoFan, 46 checks
 python tools/rsh.py "sh /plugins/ddns/verify.sh"   # DDNS, 53 checks
-python tools/rsh.py -f hwaccel/verify.sh           # Hardware acceleration, 62 checks
+python tools/rsh.py -f hwaccel/verify.sh           # Hardware acceleration, 101 checks
 ```
 
 `tools/rsh.py` is the shared remote-shell helper: `python tools/rsh.py "command"` or
@@ -74,8 +79,10 @@ python tools/rsh.py -f hwaccel/verify.sh           # Hardware acceleration, 62 c
 
 All modules keep their `/etc/config/` settings (interfaces, theme options, DDNS rules) by
 default — a reinstall brings everything back. Uninstalling any module restores the
-injections of the others. Uninstalling hardware acceleration removes only its LuCI page
-and injection; kernel modules and acceleration state are left untouched.
+injections of the others. Uninstalling hardware acceleration removes only its LuCI page and
+injection (including boot loading of the optional vendor modules); `/etc/config/network` and
+the acceleration switch are untouched, and already-loaded modules/runtime tuning remain until
+the next reboot.
 
 ```sh
 python wireguard/tools/uninstall.py [--keep-files]
@@ -108,7 +115,7 @@ top). A wider mount hides the narrower ones, so:
 wireguard/   WireGuard: prebuilt binaries, patched sources, injection layer, deploy tools
 maofan/      MaoFan theme + dashboard injection
 ddns/        DDNS (ddns-scripts + luci-app-ddns + resolveip)
-hwaccel/     HiSilicon CFE / LSW PFE hardware acceleration LuCI page
+hwaccel/     HiSilicon CFE / LSW PFE hardware acceleration cockpit + optional vendor loader (no `.ko` shipped)
 tools/       rsh.py — shared remote-shell helper
 NOTICE.md    third-party components and licenses
 LICENSE      MIT (this project's own scripts and docs)

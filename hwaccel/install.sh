@@ -1,10 +1,11 @@
 #!/bin/sh
 # /plugins/hwaccel/install.sh
 #
-# 安装硬件加速 LuCI 页面（只读状态 + 开关/清流表/清计数）。
-# 硬件加速内核模块由原厂 init（/usr/sbin/rax-network wired-modules）加载，
-# 本安装不加载/卸载任何内核模块，也不改 /etc/config/network。
-# 重复执行安全。
+# 安装硬件加速 LuCI 页面（实时驾驶舱 + 原厂扩展能力）。
+# 基础转发模块由原厂 init（/usr/sbin/rax-network wired-modules）加载；
+# 调频/温控/L3/组播/VXLAN/HSLINK 扩展模块由 vendor-extra.sh 从
+# /plugins/hwaccel/ko 加载（模块文件需用户从自己的原厂固件提取，仓库不随附）。
+# 本安装不改 /etc/config/network。重复执行安全。
 
 D=/plugins/hwaccel
 HOOK=/etc/uci-defaults/zzz-hwaccel-luci
@@ -13,6 +14,7 @@ echo "== 1/5 检查文件 =="
 miss=0
 for f in \
 	"$D/hwaccel-boot.sh" \
+	"$D/vendor-extra.sh" \
 	"$D/install.sh" \
 	"$D/uninstall.sh" \
 	"$D/inject/luci-menu/luci-app-hwaccel.json" \
@@ -29,10 +31,17 @@ do
 	fi
 done
 [ "$miss" = 0 ] || { echo "文件不全，中止"; exit 1; }
+ko_n=0
+[ -d "$D/ko" ] && ko_n=$(ls "$D/ko"/*.ko 2>/dev/null | wc -l | tr -d ' ')
+if [ "$ko_n" -gt 0 ]; then
+	echo "  ok   ko/ ($ko_n 个原厂模块)"
+else
+	echo "  WARN ko/ 为空：页面与基础加速可用，CPU 调频/温控/L3/组播/VXLAN/HSLINK 跳过"
+fi
 
 echo
 echo "== 2/5 授权 =="
-chmod +x "$D/install.sh" "$D/uninstall.sh" "$D/hwaccel-boot.sh" "$D/verify.sh" 2>/dev/null
+chmod +x "$D/install.sh" "$D/uninstall.sh" "$D/hwaccel-boot.sh" "$D/vendor-extra.sh" "$D/verify.sh" 2>/dev/null
 echo "  done"
 
 echo
@@ -59,7 +68,10 @@ fi
 
 echo
 echo "== 4/5 立即注入 =="
-"$D/hwaccel-boot.sh"
+HWACCEL_SKIP_VENDOR=1 "$D/hwaccel-boot.sh"
+echo "  加载原厂扩展模块 / 调优:"
+"$D/vendor-extra.sh" >/tmp/hwaccel-vendor.log 2>&1
+sed 's/^/    /' /tmp/hwaccel-vendor.log 2>/dev/null
 
 echo
 echo "== 5/5 重载服务 =="
@@ -89,5 +101,15 @@ else
 fi
 echo "  ubus 注册:"
 ubus list 2>/dev/null | grep -x luci.hwaccel | sed 's/^/    /'
+echo "  原厂扩展能力:"
+if [ -r /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq ]; then
+	echo "    CPU $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null) $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq 2>/dev/null) kHz"
+fi
+if [ -r /sys/class/thermal/thermal_zone0/temp ]; then
+	echo "    SoC 温度 $(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null) m°C"
+fi
+if [ -r /proc/hsan/cfe/lrn/dump_lib ]; then
+	echo "    CFE 库 $(grep -o '^\[[^]]*\]' /proc/hsan/cfe/lrn/dump_lib 2>/dev/null | tr '\n' ' ')"
+fi
 echo
 echo "完成。浏览器打开 http://192.168.77.1 -> 状态 -> 硬件加速"

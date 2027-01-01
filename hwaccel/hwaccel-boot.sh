@@ -75,4 +75,9 @@ bind_dir acl   "$INJ/rpcd-acl"     /usr/share/rpcd/acl.d
 rm -f /tmp/luci-indexcache* 2>/dev/null
 rm -rf /tmp/luci-modulecache 2>/dev/null
 
+# 原厂扩展模块（调频/温控/L3/组播/VXLAN/HSLINK）与调优：异步执行，不阻塞页面注入
+if [ -x "$ROOT/vendor-extra.sh" ] && [ "${HWACCEL_SKIP_VENDOR:-0}" != 1 ]; then
+	( "$ROOT/vendor-extra.sh" >/tmp/hwaccel-vendor.log 2>&1 ) &
+fi
+
 exit 0

@@ -12,7 +12,7 @@
 | **WireGuard** | 网络 → 接口选「WireGuard VPN」、状态 → WireGuard、命令行 `wg` | [wireguard/README.md](wireguard/README.md) |
 | **MaoFan 主题** | 猫点饭主题 + 仪表盘 | [maofan/README.md](maofan/README.md) |
 | **DDNS** | 服务 → 动态 DNS（ddns-scripts 2.8.7 + luci-app-ddns + 中文） | [ddns/README.md](ddns/README.md) |
-| **硬件加速** | 状态 → 硬件加速：实时转发驾驶舱（吞吐/NAPT/流表 KPI、转发通路、趋势图、可筛选流明细） | [hwaccel/README.md](hwaccel/README.md) |
+| **硬件加速** | 状态 → 硬件加速：实时转发驾驶舱（KPI、转发通路、趋势图、流明细）+ 平台健康（CPU 调频、SoC 温控、原厂扩展加速库），可选加载原厂调频/温控/L3/组播/VXLAN/HSLINK 模块 | [hwaccel/README.md](hwaccel/README.md) |
 
 四个模块可以只装一个，也可以同时装。
 
@@ -24,7 +24,7 @@
 | 需要 | 说明 |
 |---|---|
 | 设备 | RAX3000H + 上述固件 |
-| `/plugins` 剩余空间 | WireGuard ~1.4 MB、MaoFan ~0.8 MB、DDNS ~0.2 MB、硬件加速 <0.1 MB |
+| `/plugins` 剩余空间 | WireGuard ~1.4 MB、MaoFan ~0.8 MB、DDNS ~0.2 MB、硬件加速 <0.1 MB（另加自备原厂 `.ko` 约 0.16 MB） |
 | 设备 SSH | root 密码（脚本默认 `root/root`） |
 | 电脑 | Python 3.8+ 与 `paramiko` |
 
@@ -50,6 +50,10 @@ python ddns/deploy.py            --host 192.168.77.1 --password root   # DDNS
 python hwaccel/deploy.py         --host 192.168.77.1 --password root   # 硬件加速
 ```
 
+硬件加速的 CPU 调频/温控/L3/组播/VXLAN/HSLINK 扩展需要从你自己的原厂固件提取 12 个
+`.ko`（仓库与 Release 不随附，见 `NOTICE.md`），放到 `hwaccel/vendor-ko/` 或用
+`--ko-dir` 指定；缺失时基础驾驶舱仍可正常使用。详见 [hwaccel/README.md](hwaccel/README.md)。
+
 装完刷新 LuCI（Ctrl+F5）即见对应菜单。各模块的配置与用法见自己的 README。
 
 ## 自检（只读）
@@ -58,7 +62,7 @@ python hwaccel/deploy.py         --host 192.168.77.1 --password root   # 硬件�
 python tools/rsh.py -f wireguard/tools/verify.sh   # WireGuard 27 项
 python tools/rsh.py -f maofan/verify.sh            # MaoFan 46 项
 python tools/rsh.py "sh /plugins/ddns/verify.sh"   # DDNS 53 项
-python tools/rsh.py -f hwaccel/verify.sh           # 硬件加速 62 项
+python tools/rsh.py -f hwaccel/verify.sh           # 硬件加速 101 项
 ```
 
 `tools/rsh.py` 是各模块共用的设备远程执行助手，用法 `python tools/rsh.py "命令"` 或 `-f 脚本`。
@@ -66,8 +70,9 @@ python tools/rsh.py -f hwaccel/verify.sh           # 硬件加速 62 项
 ## 卸载
 
 默认都保留 `/etc/config/` 下的配置（接口、主题设置、DDNS 规则），重装即恢复；
-卸载任一模块会自动复原其它模块的注入。硬件加速的卸载只移除 LuCI 页面与注入，
-不改内核模块，也不改加速状态。
+卸载任一模块会自动复原其它模块的注入。硬件加速的卸载只移除 LuCI 页面与注入
+（及扩展模块的开机加载），不改 `/etc/config/network`，也不改加速开关；已加载的扩展模块
+与运行时调优在本次运行期间保留，重启后自然消失。
 
 ```sh
 python wireguard/tools/uninstall.py [--keep-files]
@@ -93,7 +98,7 @@ python tools/rsh.py "sh /plugins/hwaccel/uninstall.sh [--keep-files]"
 wireguard/   WireGuard：预编译二进制、已打补丁源码、注入层、部署工具
 maofan/      MaoFan 主题 + 仪表盘注入
 ddns/        DDNS（ddns-scripts + luci-app-ddns + resolveip）
-hwaccel/     海思 CFE / LSW PFE 硬件加速 LuCI 页面
+hwaccel/     海思 CFE / LSW PFE 硬件加速驾驶舱与原厂扩展加载（.ko 不随仓库）
 tools/       rsh.py —— 共用远程执行助手
 NOTICE.md    第三方组件与许可证
 LICENSE      MIT（本项目自身脚本与文档）

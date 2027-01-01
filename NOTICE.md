@@ -61,9 +61,16 @@ boringtun 是 BSD-3-Clause，分发二进制需保留其版权声明与许可证
 
 ## hwaccel/
 
-本模块全部脚本与前端文件为本项目所写（MIT），不包含任何海思原厂二进制、内核模块或驱动源码。
-它只读取/写入设备原厂内核模块（`hi_kcfe_lrn`、`hi_kcfe_lrn_l4`、`hi_lsw_pfe`、`hi_lsw_dp`）
-通过 `/proc/hsan` 暴露的运行时接口；这些内核模块随设备固件提供，不在本仓库分发。
+本模块自身脚本与前端文件为本项目所写（MIT），**仓库与 Release 不包含任何海思原厂二进制、
+内核模块或驱动源码**。它通过 `/proc/hsan` 与 `/sys` 读取/写入设备原厂内核模块
+（`hi_kcfe_lrn`、`hi_kcfe_lrn_l4`、`hi_lsw_pfe`、`hi_lsw_dp` 等）暴露的运行时接口，
+这些基础模块随设备固件提供，不在本仓库分发。
+
+可选的原厂扩展模块（CPU 调频、温控、L3/组播/VXLAN/HSLINK 共 12 个 `.ko`）同样
+**不随本仓库或 Release 分发**；`hwaccel/deploy.py` 只在部署时从用户自己的原厂固件
+提取目录（`--ko-dir` / `HWACCEL_KO_DIR` / `hwaccel/vendor-ko/`，均已排除在版本控制之外）
+读取并推送到设备 `/plugins/hwaccel/ko/`。这些模块的版权归设备厂商/原厂固件权利人所有，
+使用者需自行确认其固件备份的合法来源与用途。
 
 ## 本项目自身代码
 

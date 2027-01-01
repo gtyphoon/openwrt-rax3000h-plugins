@@ -1,12 +1,20 @@
 #!/usr/bin/env python3
-"""把硬件加速 LuCI 页面（海思 CFE/LSW PFE 状态与控制）推送到 RAX3000H 并安装。
+"""把硬件加速 LuCI 页面（海思 CFE/LSW PFE 状态、控制与原厂扩展能力）推送到 RAX3000H 并安装。
 
     python hwaccel/deploy.py --host 192.168.77.1 --password root
+    python hwaccel/deploy.py --host 192.168.77.1 --password root --ko-dir /path/to/rootfs/lib
     python hwaccel/deploy.py --no-install     # 只推送
 
 设备根文件系统只读且无 overlayfs，走与 WireGuard / MaoFan / DDNS 相同的
-bind mount 注入。本模块不包含任何内核模块：硬件加速驱动已由原厂固件加载，
-本模块只通过 /proc/hsan 接口读取状态并写入开关/清流表等控制项。
+bind mount 注入。基础加速驱动（hi_kcfe_lrn / hi_lsw_pfe 等）由原厂固件加载。
+
+原厂扩展模块（CPU 调频、温控、L3/组播/VXLAN/HSLINK）的 .ko 版权归设备厂商，
+本仓库与 Release 不随附。脚本会自动在以下位置寻找这 12 个 .ko：
+  1. --ko-dir（会递归查找）
+  2. 环境变量 HWACCEL_KO_DIR
+  3. hwaccel/vendor-ko/
+  4. 仓库同级目录 ../原厂固件分析/modules/（本机分析目录）
+找不到模块时仍会安装基础页面与实时驾驶舱，只是扩展能力不可用。
 传输为裸二进制直传 + md5 校验，不依赖远端额外工具。
 """
 import argparse
@@ -18,6 +26,27 @@ import paramiko
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 INJ = os.path.join(HERE, "inject")
+
+# 原厂扩展模块（依赖顺序与 vendor-extra.sh 一致）
+REQUIRED_KO = [
+    "hi_efuse.ko",
+    "hi_kpmupwm.ko",
+    "pwm-regulator.ko",
+    "hi_clk_corrector.ko",
+    "hi_cpufreq.ko",
+    "hi_kcfe_lrn_l3.ko",
+    "hi_kcfe_lrn_mc.ko",
+    "hi_kcfe_mc_list.ko",
+    "hi_kcfe_lrn_vxlan.ko",
+    "hi_khslink.ko",
+    "hi_knet_cdev.ko",
+    "hi_tvsensor.ko",
+]
+
+DEFAULT_KO_DIRS = [
+    os.path.join(HERE, "vendor-ko"),
+    os.path.normpath(os.path.join(HERE, "..", "..", "原厂固件分析", "modules")),
+]
 
 
 def connect(host, user, pw):
@@ -58,7 +87,27 @@ def push(c, local, remote, mode):
         raise RuntimeError(f"md5 mismatch {remote}")
 
 
-def collect():
+def find_ko_files(ko_dir):
+    if ko_dir:
+        bases = [ko_dir]
+    else:
+        bases = []
+        env = os.environ.get("HWACCEL_KO_DIR")
+        if env:
+            bases.append(env)
+        bases.extend(DEFAULT_KO_DIRS)
+    found = {}
+    for base in bases:
+        if not base or not os.path.isdir(base):
+            continue
+        for dirpath, _, names in os.walk(base):
+            for n in names:
+                if n in REQUIRED_KO and n not in found:
+                    found[n] = os.path.join(dirpath, n)
+    return found
+
+
+def collect(ko_dir):
     items = []
     for n in sorted(os.listdir(HERE)):
         p = os.path.join(HERE, n)
@@ -69,7 +118,11 @@ def collect():
             p = os.path.join(dirpath, n)
             rel = os.path.relpath(p, INJ).replace("\\", "/")
             items.append((p, f"/plugins/hwaccel/inject/{rel}", 0o644))
-    return items
+    ko = find_ko_files(ko_dir)
+    for n in REQUIRED_KO:
+        if n in ko:
+            items.append((ko[n], f"/plugins/hwaccel/ko/{n}", 0o644))
+    return items, ko
 
 
 def main():
@@ -77,18 +130,30 @@ def main():
     ap.add_argument("--host", default="192.168.77.1")
     ap.add_argument("--user", default="root")
     ap.add_argument("--password", default="root")
+    ap.add_argument("--ko-dir", default=None,
+                    help="原厂 .ko 所在目录（递归查找）；默认自动搜索 vendor-ko 与 ../原厂固件分析/modules")
     ap.add_argument("--no-install", action="store_true")
     a = ap.parse_args()
+
+    if a.ko_dir and not os.path.isdir(a.ko_dir):
+        ap.error(f"--ko-dir 不存在: {a.ko_dir}")
 
     c = connect(a.host, a.user, a.password)
     print(f"connected {a.user}@{a.host}\n")
 
-    items = collect()
+    items, ko = collect(a.ko_dir)
+    missing = [n for n in REQUIRED_KO if n not in ko]
     print(f"=== 推送 {len(items)} 个文件 ===")
     for local, remote, mode in items:
         push(c, local, remote, mode)
         print(f"  {remote}  ({os.path.getsize(local)} B, md5 ok)")
     print("  全部 md5 校验通过")
+    if missing:
+        print(f"  提示: 未找到 {len(missing)} 个原厂扩展模块 ({', '.join(missing)})；")
+        print("        基础页面可用，调频/温控/L3/组播/VXLAN/HSLINK 等扩展能力将跳过。")
+        print("        将原厂固件中的 .ko 放到 hwaccel/vendor-ko/ 或传 --ko-dir 后重试。")
+    else:
+        print(f"  原厂扩展模块: {len(ko)}/{len(REQUIRED_KO)} 个（仅推送到设备，不进入仓库）")
 
     if not a.no_install:
         print("\n=== 安装 ===")

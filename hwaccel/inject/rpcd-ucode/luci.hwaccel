@@ -33,7 +33,29 @@ const PATH = {
 	lsw_ipv4:    '/proc/hsan/lsw/table/ipv4_flow',
 	netdev:      '/proc/net/dev',
 	pie:         '/proc/hsan/net/pie/cnt',
-	network:     '/etc/config/network'
+	network:     '/etc/config/network',
+	// 原厂扩展加速（加载 hi_kcfe_lrn_l3 / mc / vxlan / hslink 后出现）
+	dump_lib:      '/proc/hsan/cfe/lrn/dump_lib',
+	l3_pkt:        '/proc/hsan/cfe/l3/lrn_pkt_num',
+	l3_fail:       '/proc/hsan/cfe/l3/acc_fail_dump',
+	mc_enable:     '/proc/hsan/cfe/mc/mc_enable',
+	mc_pkt:        '/proc/hsan/cfe/mc/lrn_pkt_num',
+	mc_fail:       '/proc/hsan/cfe/mc/acc_fail_dump',
+	vxlan_pkt:     '/proc/hsan/cfe/vxlan/lrn_pkt_num',
+	vxlan_fail:    '/proc/hsan/cfe/vxlan/acc_fail_dump',
+	vxlan_tnl:     '/proc/hsan/cfe/table/vxlan_tnl',
+	hslink_period: '/proc/hsan/cfe/hslink/period',
+	hslink_arp:    '/proc/hsan/cfe/hslink/arp_age_en',
+	hslink_drift:  '/proc/hsan/cfe/hslink/drift_del_en',
+	// CPU 调频 / SoC 温控（加载 hi_cpufreq / hi_tvsensor 后出现）
+	cpufreq_dir:   '/sys/devices/system/cpu/cpu0/cpufreq',
+	thermal_temp:  '/sys/class/thermal/thermal_zone0/temp',
+	thermal_trip0: '/sys/class/thermal/thermal_zone0/trip_point_0_temp',
+	thermal_trip1: '/sys/class/thermal/thermal_zone0/trip_point_1_temp',
+	cool_type:     '/sys/class/thermal/cooling_device0/type',
+	cool_cur:      '/sys/class/thermal/cooling_device0/cur_state',
+	cool_max:      '/sys/class/thermal/cooling_device0/max_state',
+	cpu_freq_store:'/plugins/hwaccel/cpu_freq'
 };
 
 const MAX_FLOWS = 300;
@@ -262,6 +284,93 @@ function ifaceDevice(text, want) {
 	return '';
 }
 
+// 解析 /proc/hsan/cfe/lrn/dump_lib：每行 "[l3_ipv4] type=l3_v4,protocol=...,priv_size=..."
+function parseLibs(text) {
+	const out = [];
+	const lines = split(text, '\n');
+	for (let i = 0; i < length(lines); i++) {
+		const ln = trim(lines[i]);
+		const m = match(ln, /^\[([^\]]+)\]\s*(.*)$/);
+		if (m)
+			push(out, { name: m[1], detail: trim(m[2]) });
+	}
+	return out;
+}
+
+function parseFreqList(text) {
+	const out = [];
+	const parts = split(trim(text), ' ');
+	for (let i = 0; i < length(parts); i++) {
+		const s = trim(parts[i]);
+		if (length(s) && match(s, /^[0-9]+$/))
+			push(out, +s);
+	}
+	return out;
+}
+
+function parseCpufreq() {
+	const base = PATH.cpufreq_dir;
+	const res = {
+		available: exists(base + '/scaling_governor'),
+		governor: '',
+		cur_khz: null,
+		min_khz: null,
+		max_khz: null,
+		driver: '',
+		freqs: []
+	};
+	if (!res.available)
+		return res;
+	res.governor = trim(readText(base + '/scaling_governor'));
+	res.cur_khz = readInt(base + '/scaling_cur_freq');
+	res.min_khz = readInt(base + '/cpuinfo_min_freq');
+	res.max_khz = readInt(base + '/cpuinfo_max_freq');
+	res.driver = trim(readText(base + '/scaling_driver'));
+	res.freqs = parseFreqList(readText(base + '/scaling_available_frequencies'));
+	return res;
+}
+
+function parseThermal() {
+	const res = {
+		available: exists(PATH.thermal_temp),
+		temp_mc: readInt(PATH.thermal_temp),
+		trip_passive_mc: readInt(PATH.thermal_trip0),
+		trip_critical_mc: readInt(PATH.thermal_trip1),
+		cooling: null
+	};
+	if (exists(PATH.cool_type)) {
+		res.cooling = {
+			type: trim(readText(PATH.cool_type)),
+			cur: readInt(PATH.cool_cur),
+			max: readInt(PATH.cool_max)
+		};
+	}
+	return res;
+}
+
+function parseExtras() {
+	const l3f = parseAccFail(readText(PATH.l3_fail));
+	const mcf = parseAccFail(readText(PATH.mc_fail));
+	const vxf = parseAccFail(readText(PATH.vxlan_fail));
+	return {
+		l3: exists(PATH.l3_pkt),
+		l3_lrn_pkt_num: readInt(PATH.l3_pkt),
+		l3_check: l3f.check_cnt != null ? l3f.check_cnt : 0,
+		mc: exists(PATH.mc_enable),
+		mc_enable: readInt(PATH.mc_enable),
+		mc_lrn_pkt_num: readInt(PATH.mc_pkt),
+		mc_check: mcf.check_cnt != null ? mcf.check_cnt : 0,
+		vxlan: exists(PATH.vxlan_pkt),
+		vxlan_lrn_pkt_num: readInt(PATH.vxlan_pkt),
+		vxlan_check: vxf.check_cnt != null ? vxf.check_cnt : 0,
+		vxlan_tnl: parseTableStat(readText(PATH.vxlan_tnl)),
+		hslink: exists(PATH.hslink_period),
+		hslink_period: readInt(PATH.hslink_period),
+		hslink_arp_age: readInt(PATH.hslink_arp),
+		hslink_drift_del: readInt(PATH.hslink_drift)
+	};
+}
+
 function collect(includeFlows) {
 	const available = exists(PATH.enable);
 	const res = {
@@ -305,6 +414,11 @@ function collect(includeFlows) {
 		res.wan_iface = wan;
 	if (length(lan))
 		res.lan_iface = lan;
+
+	res.cpufreq = parseCpufreq();
+	res.thermal = parseThermal();
+	res.libs = parseLibs(readText(PATH.dump_lib));
+	res.extras = parseExtras();
 
 	return res;
 }
@@ -422,6 +536,38 @@ const methods = {
 				return { ok: false, error: '接口不存在' };
 			const err = writeValue(PATH.acc_fail_clr, 1, 'acc_fail_clr');
 			return err ? { ok: false, error: err } : { ok: true };
+		}
+	},
+
+	setCpu: {
+		args: { freq_khz: '' },
+		call: function(req) {
+			const a = req.args ?? {};
+			const base = PATH.cpufreq_dir;
+			if (!exists(base + '/scaling_setspeed'))
+				return { ok: false, error: 'CPU 调频驱动未加载（hi_cpufreq）' };
+			const raw = trim(`${a.freq_khz ?? ''}`);
+			if (!match(raw, /^[0-9]+$/))
+				return { ok: false, error: 'freq_khz 需为整数（kHz）' };
+			const freq = +raw;
+			const freqs = parseFreqList(readText(base + '/scaling_available_frequencies'));
+			let allowed = false;
+			for (let i = 0; i < length(freqs); i++) {
+				if (freqs[i] == freq)
+					allowed = true;
+			}
+			if (!allowed)
+				return { ok: false, error: `不支持的 CPU 频点: ${freq} kHz` };
+			const g = writeValue(base + '/scaling_governor', 'userspace', 'scaling_governor');
+			if (g)
+				return { ok: false, error: g };
+			const e = writeValue(base + '/scaling_setspeed', freq, 'scaling_setspeed');
+			if (e)
+				return { ok: false, error: e };
+			try {
+				writefile(PATH.cpu_freq_store, `${freq}\n`);
+			} catch (err) {}
+			return { ok: true, freq_khz: freq };
 		}
 	}
 };

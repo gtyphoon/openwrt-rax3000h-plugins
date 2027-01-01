@@ -2,7 +2,9 @@
 # /plugins/hwaccel/uninstall.sh [--keep-files]
 #
 # 卸载硬件加速 LuCI 页面注入，恢复只有其它插件的状态。
-# 不涉及 /etc/config/network，也不动原厂内核模块/加速开关本身。
+# 不涉及 /etc/config/network，也不改原厂加速开关本身。
+# 卸载后不再加载原厂扩展模块（调频/温控/L3/组播/VXLAN/HSLINK），已加载的模块
+# 在本次运行期间保留，重启后自然消失；已写入的运行时 sysctl 同样在重启后复位。
 # 不影响 WireGuard / MaoFan / DDNS：拆掉挂载后会按 宽→窄 顺序重跑它们的 boot 脚本。
 
 D=/plugins/hwaccel
@@ -107,7 +109,7 @@ else
 	rm -rf "$D"
 	echo "  已删除 $D"
 fi
-echo "  未修改 /etc/config/network；硬件加速内核模块与原厂加速开关保持不变"
+echo "  未修改 /etc/config/network；原厂加速开关不变；重启后不再加载扩展模块"
 
 echo
 echo "完成。浏览器强制刷新（Ctrl+F5）。"
