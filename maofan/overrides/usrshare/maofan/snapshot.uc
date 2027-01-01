@@ -540,7 +540,7 @@ sort(radios, (a, b) => {
 
 let self_pid = fs.readlink('/proc/self') ?? ('' + now);
 
-// Wi-Fi temperature (open-source mac80211/hwmon + MTK closed-source mwctl/iwpriv fallback)
+// Wi-Fi temperature (open-source mac80211/hwmon + closed-source mwctl/iwpriv fallback)
 // Skip hwmon Wi-Fi scan on pure-wired routers with neither wireless interfaces nor ieee80211 PHYs (#105)
 let wifi_temps = [];
 let has_wifi_hw = length(radios) > 0 || length(fs.glob('/sys/class/ieee80211/phy*') ?? []) > 0;
@@ -563,7 +563,13 @@ if (has_wifi_hw) {
 }
 if (!length(wifi_temps) && length(radios)) {
 	let mwctl = fs.access('/usr/sbin/mwctl') ? '/usr/sbin/mwctl' : (fs.access('/sbin/mwctl') ? '/sbin/mwctl' : null);
-	let iwpriv = fs.access('/usr/sbin/iwpriv') ? '/usr/sbin/iwpriv' : (fs.access('/sbin/iwpriv') ? '/sbin/iwpriv' : null);
+	// iwpriv 在不同固件里的目录不同：OpenWrt/MTK 常见 /usr/sbin 或 /sbin，
+	// 海思原厂固件放在 /bin/iwpriv（/bin 是 /usr/bin 的符号链接或独立目录）。
+	let iwpriv = null;
+	for (let cand in ['/bin/iwpriv', '/usr/bin/iwpriv', '/usr/sbin/iwpriv', '/sbin/iwpriv']) {
+		if (!iwpriv && fs.access(cand, 'x'))
+			iwpriv = cand;
+	}
 	if (mwctl || iwpriv) {
 		const WIFI_TEMP_CACHE = '/tmp/maofan-wifi-temp.json';
 		let wt_stat = fs.stat(WIFI_TEMP_CACHE);
@@ -579,15 +585,23 @@ if (!length(wifi_temps) && length(radios)) {
 				if (!match(r.device, /^[A-Za-z0-9_.-]{1,24}$/) || seen_bands[r.band])
 					continue;
 				for (let tool in tools) {
+					let tv = null;
+					// MTK 闭源驱动：mwctl/iwpriv <dev> stat -> CurrentTemperature = 45
 					let out = command(tool + ' ' + r.device + ' stat 2>/dev/null');
 					let m = match(out, /CurrentTemperature\s*=\s*(-?\d+)/);
-					if (m) {
-						let tv = +m[1];
-						if (tv > 0 && tv < 150) {
-							push(wifi_temps, { band: r.band, temp: tv });
-							seen_bands[r.band] = true;
-							break;
-						}
+					if (m)
+						tv = +m[1];
+					// 海思 Hi5622 闭源驱动：iwpriv <vap> get_temp -> get_temp:56
+					if ((tv == null || tv <= 0 || tv >= 150) && iwpriv) {
+						out = command(iwpriv + ' ' + r.device + ' get_temp 2>/dev/null');
+						m = match(out, /get_temp:\s*(-?\d+)/);
+						if (m)
+							tv = +m[1];
+					}
+					if (tv != null && tv > 0 && tv < 150) {
+						push(wifi_temps, { band: r.band, temp: tv });
+						seen_bands[r.band] = true;
+						break;
 					}
 				}
 			}

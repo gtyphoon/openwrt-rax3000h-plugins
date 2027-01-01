@@ -41,6 +41,10 @@ echo "  done"
 
 echo
 echo "== 4/6 拆宽挂载 =="
+if grep -qs " /etc/maofan " /proc/mounts; then
+	umount /etc/maofan 2>/dev/null || umount -l /etc/maofan 2>/dev/null
+	grep -qs " /etc/maofan " /proc/mounts && echo "  仍在 /etc/maofan" || echo "  已拆 /etc/maofan"
+fi
 for d in /www/luci-static /usr/share /usr/libexec; do
 	if grep -qs " $d " /proc/mounts; then
 		umount "$d" 2>/dev/null || umount -l "$d" 2>/dev/null
