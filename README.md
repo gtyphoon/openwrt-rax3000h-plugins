@@ -12,7 +12,7 @@
 | **WireGuard** | 网络 → 接口选「WireGuard VPN」、状态 → WireGuard、命令行 `wg` | [wireguard/README.md](wireguard/README.md) |
 | **MaoFan 主题** | 猫点饭主题 + 仪表盘 | [maofan/README.md](maofan/README.md) |
 | **DDNS** | 服务 → 动态 DNS（ddns-scripts 2.8.7 + luci-app-ddns + 中文） | [ddns/README.md](ddns/README.md) |
-| **硬件加速** | 状态 → 硬件加速：海思 CFE / LSW PFE 加速流表、命中计数、开关与清表 | [hwaccel/README.md](hwaccel/README.md) |
+| **硬件加速** | 状态 → 硬件加速：实时转发驾驶舱（吞吐/NAPT/流表 KPI、转发通路、趋势图、可筛选流明细） | [hwaccel/README.md](hwaccel/README.md) |
 
 四个模块可以只装一个，也可以同时装。
 
@@ -58,7 +58,7 @@ python hwaccel/deploy.py         --host 192.168.77.1 --password root   # 硬件�
 python tools/rsh.py -f wireguard/tools/verify.sh   # WireGuard 27 项
 python tools/rsh.py -f maofan/verify.sh            # MaoFan 46 项
 python tools/rsh.py "sh /plugins/ddns/verify.sh"   # DDNS 53 项
-python tools/rsh.py -f hwaccel/verify.sh           # 硬件加速 56 项
+python tools/rsh.py -f hwaccel/verify.sh           # 硬件加速 62 项
 ```
 
 `tools/rsh.py` 是各模块共用的设备远程执行助手，用法 `python tools/rsh.py "命令"` 或 `-f 脚本`。

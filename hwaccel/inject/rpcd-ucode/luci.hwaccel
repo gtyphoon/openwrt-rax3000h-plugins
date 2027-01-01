@@ -30,7 +30,10 @@ const PATH = {
 	acc_fail_clr:'/proc/hsan/cfe/l4/acc_fail_clr',
 	pfe_cnt:     '/proc/hsan/lsw/pfe/cnt',
 	flow:        '/proc/hsan/cfe/table/flow',
-	lsw_ipv4:    '/proc/hsan/lsw/table/ipv4_flow'
+	lsw_ipv4:    '/proc/hsan/lsw/table/ipv4_flow',
+	netdev:      '/proc/net/dev',
+	pie:         '/proc/hsan/net/pie/cnt',
+	network:     '/etc/config/network'
 };
 
 const MAX_FLOWS = 300;
@@ -174,7 +177,92 @@ function parseFlows(text) {
 	};
 }
 
-function status() {
+function parseKvPairs(str) {
+	const out = {};
+	const parts = split(str, ',');
+	for (let i = 0; i < length(parts); i++) {
+		const s = trim(parts[i]);
+		const eq = index(s, '=');
+		if (eq > 0)
+			out[trim(substr(s, 0, eq))] = trim(substr(s, eq + 1));
+	}
+	return out;
+}
+
+// 解析 /proc/net/dev，返回 [{name, rx_bytes, rx_packets, rx_drops, tx_bytes, tx_packets, tx_drops}]
+function parseNetdev(text) {
+	const out = [];
+	const lines = split(text, '\n');
+	for (let i = 2; i < length(lines); i++) {
+		const ln = lines[i];
+		const c = index(ln, ':');
+		if (c <= 0)
+			continue;
+		const name = trim(substr(ln, 0, c));
+		if (match(name, /^(lo|ifb[0-9]*|tunl0|sit0|ip6tnl0|Hisilicon0)$/))
+			continue;
+		const m = match(ln, /:\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)/);
+		if (!m)
+			continue;
+		push(out, {
+			name: name,
+			rx_bytes: +m[1], rx_packets: +m[2], rx_drops: +m[4],
+			tx_bytes: +m[9], tx_packets: +m[10], tx_drops: +m[12]
+		});
+	}
+	return out;
+}
+
+// 解析 /proc/hsan/net/pie/cnt：
+//   [pie] rx=...,tx=...,rx_unmatch=...,tx_down_drop=...
+//   [eth1] rx=...,tx=...
+function parsePie(text) {
+	const out = { rx: 0, tx: 0, rx_unmatch: 0, tx_down_drop: 0, ports: {} };
+	const lines = split(text, '\n');
+	for (let i = 0; i < length(lines); i++) {
+		const ln = trim(lines[i]);
+		if (!length(ln))
+			continue;
+		const m = match(ln, /^\[([A-Za-z0-9_.-]+)\]\s*(.*)$/);
+		if (!m)
+			continue;
+		const kv = parseKvPairs(m[2]);
+		if (m[1] == 'pie') {
+			out.rx = kv.rx ? +kv.rx : 0;
+			out.tx = kv.tx ? +kv.tx : 0;
+			out.rx_unmatch = kv.rx_unmatch ? +kv.rx_unmatch : 0;
+			out.tx_down_drop = kv.tx_down_drop ? +kv.tx_down_drop : 0;
+		} else {
+			out.ports[m[1]] = {
+				rx: kv.rx ? +kv.rx : 0,
+				tx: kv.tx ? +kv.tx : 0
+			};
+		}
+	}
+	return out;
+}
+
+// 从 /etc/config/network 读取 wan / lan 对应接口名（只读）
+function ifaceDevice(text, want) {
+	const lines = split(text, '\n');
+	let cur = '';
+	for (let i = 0; i < length(lines); i++) {
+		const ln = trim(lines[i]);
+		const m = match(ln, /^config\s+interface\s+'([^']+)'/);
+		if (m) {
+			cur = m[1];
+			continue;
+		}
+		if (cur == want) {
+			const d = match(ln, /^option\s+device\s+'([^']+)'/);
+			if (d)
+				return d[1];
+		}
+	}
+	return '';
+}
+
+function collect(includeFlows) {
 	const available = exists(PATH.enable);
 	const res = {
 		available: available,
@@ -183,7 +271,11 @@ function status() {
 			lrn_l4: exists('/sys/module/hi_kcfe_lrn_l4'),
 			pfe: exists('/sys/module/hi_lsw_pfe'),
 			dp: exists('/sys/module/hi_lsw_dp')
-		}
+		},
+		netdev: [],
+		pie: { rx: 0, tx: 0, rx_unmatch: 0, tx_down_drop: 0, ports: {} },
+		wan_iface: 'eth0',
+		lan_iface: 'br-lan'
 	};
 	if (!available)
 		return res;
@@ -198,12 +290,45 @@ function status() {
 	const parsed = parseFlows(ftext);
 	res.flow_counts = parsed.counts;
 	res.flows_total = parsed.total;
-	res.flows = parsed.flows;
+	if (includeFlows)
+		res.flows = parsed.flows;
 
 	res.lsw_ipv4 = parseTableStat(readText(PATH.lsw_ipv4));
 	res.pfe = parsePfe(readText(PATH.pfe_cnt));
 	res.acc_fail = parseAccFail(readText(PATH.acc_fail));
+	res.netdev = parseNetdev(readText(PATH.netdev));
+	res.pie = parsePie(readText(PATH.pie));
+	const netcfg = readText(PATH.network);
+	const wan = ifaceDevice(netcfg, 'wan');
+	const lan = ifaceDevice(netcfg, 'lan');
+	if (length(wan))
+		res.wan_iface = wan;
+	if (length(lan))
+		res.lan_iface = lan;
 
+	return res;
+}
+
+function status() {
+	return collect(true);
+}
+
+function flowsOnly() {
+	const res = {
+		available: exists(PATH.enable),
+		flows: [],
+		flows_total: 0,
+		flow_counts: { hw_acc: 0, no_acc: 0 },
+		flow_stat: { total: 0, alloc: 0, peak: 0 }
+	};
+	if (!res.available)
+		return res;
+	const ftext = readText(PATH.flow);
+	res.flow_stat = parseTableStat(ftext);
+	const parsed = parseFlows(ftext);
+	res.flow_counts = parsed.counts;
+	res.flows_total = parsed.total;
+	res.flows = parsed.flows;
 	return res;
 }
 
@@ -220,6 +345,18 @@ const methods = {
 	getStatus: {
 		call: function() {
 			return status();
+		}
+	},
+
+	getMetrics: {
+		call: function() {
+			return collect(false);
+		}
+	},
+
+	getFlows: {
+		call: function() {
+			return flowsOnly();
 		}
 	},
 

@@ -3,7 +3,7 @@
 		"description": "Grant access to HiSilicon hardware acceleration status and controls",
 		"read": {
 			"ubus": {
-				"luci.hwaccel": [ "getStatus" ]
+				"luci.hwaccel": [ "getStatus", "getMetrics", "getFlows" ]
 			}
 		},
 		"write": {

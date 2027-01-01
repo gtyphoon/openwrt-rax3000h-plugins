@@ -28,9 +28,12 @@ echo "===== 3. rpcd 后端 luci.hwaccel ====="
 chk "ubus 对象已注册" "ubus list | grep -qx luci.hwaccel"
 UB=$(ubus -v list luci.hwaccel 2>/dev/null)
 chk "方法 getStatus 存在"  "echo \"\$UB\" | grep -q 'getStatus'"
+chk "方法 getMetrics 存在" "echo \"\$UB\" | grep -q 'getMetrics'"
+chk "方法 getFlows 存在"   "echo \"\$UB\" | grep -q 'getFlows'"
 chk "方法 setConfig 存在"  "echo \"\$UB\" | grep -q 'setConfig'"
 chk "方法 flush 存在"      "echo \"\$UB\" | grep -q '\"flush\"'"
 chk "方法 clearFail 存在"  "echo \"\$UB\" | grep -q 'clearFail'"
+chk "ACL read 含 getMetrics/getFlows" "grep -q getMetrics /usr/share/rpcd/acl.d/luci-app-hwaccel.json && grep -q getFlows /usr/share/rpcd/acl.d/luci-app-hwaccel.json"
 ST=$(ubus call luci.hwaccel getStatus 2>/dev/null)
 chk "getStatus 返回数据"      "echo \"\$ST\" | grep -q available"
 chk "getStatus available=true" "echo \"\$ST\" | grep -q '\"available\": *true'"
@@ -41,6 +44,11 @@ chk "getStatus 含 flow_counts" "echo \"\$ST\" | grep -q '\"flow_counts\"'"
 chk "getStatus 含 pfe 计数"   "echo \"\$ST\" | grep -q '\"ifc_napt\"'"
 chk "getStatus 含 acc_fail"   "echo \"\$ST\" | grep -q '\"check_cnt\"'"
 chk "getStatus 含 flows 数组" "echo \"\$ST\" | grep -q '\"flows\": *\['"
+MT=$(ubus call luci.hwaccel getMetrics 2>/dev/null)
+chk "getMetrics 返回轻量指标" "echo \"\$MT\" | grep -q '\"netdev\"' && echo \"\$MT\" | grep -q '\"pie\"' && echo \"\$MT\" | grep -q '\"wan_iface\"'"
+chk "getMetrics 不含 flows 数组" "! echo \"\$MT\" | grep -q '\"flows\": *\['"
+FL=$(ubus call luci.hwaccel getFlows 2>/dev/null)
+chk "getFlows 返回流数组" "echo \"\$FL\" | grep -q '\"flows\": *\[' && echo \"\$FL\" | grep -q '\"flow_counts\"'"
 
 echo
 echo "===== 4. 海思硬件加速接口与驱动 ====="
