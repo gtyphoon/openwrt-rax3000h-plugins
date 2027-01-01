@@ -78,7 +78,7 @@ fi
 
 echo
 echo "== 4/7 清合并区 =="
-rm -rf /tmp/.ddns-luci /tmp/.maofan-luci /tmp/.wg-luci 2>/dev/null
+rm -rf /tmp/.ddns-luci /tmp/.maofan-luci /tmp/.wg-luci /tmp/.hwaccel-luci 2>/dev/null
 echo "  done"
 
 echo
@@ -93,7 +93,11 @@ if [ -x /plugins/wg/wg-boot.sh ]; then
 	/plugins/wg/wg-boot.sh >/dev/null 2>&1
 	echo "  已重跑 wg-boot.sh"
 fi
-[ -x /plugins/maofan/maofan-boot.sh ] || [ -x /plugins/wg/wg-boot.sh ] || echo "  无其它注入，跳过"
+if [ -x /plugins/hwaccel/hwaccel-boot.sh ]; then
+	/plugins/hwaccel/hwaccel-boot.sh >/dev/null 2>&1
+	echo "  已重跑 hwaccel-boot.sh"
+fi
+[ -x /plugins/maofan/maofan-boot.sh ] || [ -x /plugins/wg/wg-boot.sh ] || [ -x /plugins/hwaccel/hwaccel-boot.sh ] || echo "  无其它注入，跳过"
 
 echo
 echo "== 6/7 重载服务 =="

@@ -71,12 +71,12 @@ uci set luci.main.mediaurlbase='/luci-static/bootstrap'; uci commit luci
 - `/etc/config/maofan`（仅首次，不覆盖已有设置）
 - `nf_conntrack_acct=1`（未装 nlbwmon 时的单设备速率统计依赖）
 
-## 与 WireGuard / DDNS 共存
+## 与 WireGuard / DDNS / 硬件加速共存
 
-三个模块都往只读区注入。挂载宽度：DDNS（`/usr/lib`、`/usr/bin`、`/usr/share`、`/www/luci-static`）> 主题（`/usr/libexec`、`/usr/share`、`/www/luci-static`）> WireGuard（窄目录）。宽的会盖住窄的，处理办法：
+四个模块都往只读区注入。挂载宽度：DDNS（`/usr/lib`、`/usr/bin`、`/usr/share`、`/www/luci-static`）> 主题（`/usr/libexec`、`/usr/share`、`/www/luci-static`）> WireGuard（窄目录）> 硬件加速（四个窄目录，最晚叠到最上层）。宽的会盖住窄的，处理办法：
 
-1. 开机钩子按字典序 **`zz-ddns-luci` < `zz-maofan-luci` < `zz-wg-luci`**，**宽的先挂、窄的后挂**
-2. `maofan-boot.sh` 每次新挂宽目录后，重跑 `wg-boot.sh` 让其在新底座上重建；`ddns-boot.sh` 新挂后则重跑 `maofan-boot.sh` 与 `wg-boot.sh`
+1. 开机钩子按字典序 **`zz-ddns-luci` < `zz-maofan-luci` < `zz-wg-luci` < `zzz-hwaccel-luci`**，**宽的先挂、窄的后挂**
+2. `maofan-boot.sh` 每次新挂宽目录后，重跑 `wg-boot.sh` 与 `hwaccel-boot.sh` 让其在新底座上重建；`ddns-boot.sh` 新挂后则重跑 `maofan-boot.sh`、`wg-boot.sh` 与 `hwaccel-boot.sh`
 3. 两个 boot 脚本都用 `[ "$dst" -ef "$MERGE/$name" ]` 判断注入是否**真的在生效位置**，
    而不是查 `/proc/mounts`——被盖住或惰性拆除残留时，挂载表里仍有那一行，查表会误判
 4. 合并区按**三层叠加**建立，顺序不能反：

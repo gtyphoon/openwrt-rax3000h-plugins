@@ -68,11 +68,11 @@ python tools/rsh.py "sh /plugins/ddns/uninstall.sh --keep-files"   # 保留文�
 - `/etc/config/ddns`（仅首次，不覆盖已有设置）
 - `/etc/uci-defaults/zz-ddns-luci` 开机钩子 + crontab `@reboot` 兜底
 
-## 与 WireGuard / MaoFan 共存
+## 与 WireGuard / MaoFan / 硬件加速共存
 
-1. 开机钩子命名 `zz-ddns-luci`，字典序早于 `zz-maofan-luci`、`zz-wg-luci`：
+1. 开机钩子命名 `zz-ddns-luci`，字典序早于 `zz-maofan-luci`、`zz-wg-luci`、`zzz-hwaccel-luci`：
    **最宽的先挂、最窄的最后挂**
-2. `ddns-boot.sh` 每次新挂后重跑 `maofan-boot.sh`、`wg-boot.sh`，让它们的窄挂载重新叠上来
+2. `ddns-boot.sh` 每次新挂后重跑 `maofan-boot.sh`、`wg-boot.sh`、`hwaccel-boot.sh`，让它们的窄挂载重新叠上来
 3. 合并区同样按**三层叠加**：只读底层原貌（`/tmp/.ro-root`）→ 当前可见 → 自己的注入
 4. 判活用 `[ "$dst" -ef "$MERGE/$name" ]`，比 `/proc/mounts` 可靠
 

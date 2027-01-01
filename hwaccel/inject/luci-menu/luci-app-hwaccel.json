@@ -1,0 +1,13 @@
+{
+	"admin/status/hwaccel": {
+		"title": "硬件加速",
+		"order": 93,
+		"action": {
+			"type": "view",
+			"path": "hwaccel/status"
+		},
+		"depends": {
+			"acl": [ "luci-app-hwaccel" ]
+		}
+	}
+}

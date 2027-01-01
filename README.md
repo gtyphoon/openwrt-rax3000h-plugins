@@ -3,7 +3,7 @@
 **简体中文** | [English](README.en.md)
 
 给「内核没 WireGuard、根只读 squashfs、无 overlayfs、装不了 opkg/apk 包」的
-**RAX3000H**（OpenWrt 25.12.6 / LuCI master / Cortex-A9 soft-float）准备的三个扩展模块。
+**RAX3000H**（OpenWrt 25.12.6 / LuCI master / Cortex-A9 soft-float）准备的四个扩展模块。
 全部靠 **bind mount 注入只读区**：不刷固件、不用 overlayfs，合并区在 `/tmp`（不写 flash），
 注入源与脚本在持久区 `/plugins`，装完用法与原生 OpenWrt 一致。
 
@@ -12,8 +12,9 @@
 | **WireGuard** | 网络 → 接口选「WireGuard VPN」、状态 → WireGuard、命令行 `wg` | [wireguard/README.md](wireguard/README.md) |
 | **MaoFan 主题** | 猫点饭主题 + 仪表盘 | [maofan/README.md](maofan/README.md) |
 | **DDNS** | 服务 → 动态 DNS（ddns-scripts 2.8.7 + luci-app-ddns + 中文） | [ddns/README.md](ddns/README.md) |
+| **硬件加速** | 状态 → 硬件加速：海思 CFE / LSW PFE 加速流表、命中计数、开关与清表 | [hwaccel/README.md](hwaccel/README.md) |
 
-三个模块可以只装一个，也可以同时装。
+四个模块可以只装一个，也可以同时装。
 
 > 固件来自 [Huge-Lee/RAX3000H-OpenWrt](https://github.com/Huge-Lee/RAX3000H-OpenWrt)。
 > 本项目是跑在其上的附加组件，非 fork，无代码血缘。
@@ -23,7 +24,7 @@
 | 需要 | 说明 |
 |---|---|
 | 设备 | RAX3000H + 上述固件 |
-| `/plugins` 剩余空间 | WireGuard ~1.4 MB、MaoFan ~0.8 MB、DDNS ~0.2 MB |
+| `/plugins` 剩余空间 | WireGuard ~1.4 MB、MaoFan ~0.8 MB、DDNS ~0.2 MB、硬件加速 <0.1 MB |
 | 设备 SSH | root 密码（脚本默认 `root/root`） |
 | 电脑 | Python 3.8+ 与 `paramiko` |
 
@@ -46,6 +47,7 @@ pip install paramiko
 python wireguard/tools/deploy.py --host 192.168.77.1 --password root   # WireGuard
 python maofan/deploy.py          --host 192.168.77.1 --password root   # MaoFan 主题
 python ddns/deploy.py            --host 192.168.77.1 --password root   # DDNS
+python hwaccel/deploy.py         --host 192.168.77.1 --password root   # 硬件加速
 ```
 
 装完刷新 LuCI（Ctrl+F5）即见对应菜单。各模块的配置与用法见自己的 README。
@@ -56,28 +58,31 @@ python ddns/deploy.py            --host 192.168.77.1 --password root   # DDNS
 python tools/rsh.py -f wireguard/tools/verify.sh   # WireGuard 27 项
 python tools/rsh.py -f maofan/verify.sh            # MaoFan 46 项
 python tools/rsh.py "sh /plugins/ddns/verify.sh"   # DDNS 53 项
+python tools/rsh.py -f hwaccel/verify.sh           # 硬件加速 56 项
 ```
 
-`tools/rsh.py` 是三个模块共用的设备远程执行助手，用法 `python tools/rsh.py "命令"` 或 `-f 脚本`。
+`tools/rsh.py` 是各模块共用的设备远程执行助手，用法 `python tools/rsh.py "命令"` 或 `-f 脚本`。
 
 ## 卸载
 
 默认都保留 `/etc/config/` 下的配置（接口、主题设置、DDNS 规则），重装即恢复；
-卸载任一模块会自动复原其它模块的注入。
+卸载任一模块会自动复原其它模块的注入。硬件加速的卸载只移除 LuCI 页面与注入，
+不改内核模块，也不改加速状态。
 
 ```sh
 python wireguard/tools/uninstall.py [--keep-files]
 python tools/rsh.py "sh /plugins/maofan/uninstall.sh [--keep-files]"
 python tools/rsh.py "sh /plugins/ddns/uninstall.sh [--keep-files]"
+python tools/rsh.py "sh /plugins/hwaccel/uninstall.sh [--keep-files]"
 ```
 
-## 三个模块如何共存
+## 四个模块如何共存
 
 都往只读区注入，且挂载宽度不同：DDNS（`/usr/lib`、`/usr/bin`、`/usr/share`、`/www/luci-static`）
-> MaoFan（`/usr/libexec`、`/usr/share`、`/www/luci-static`）> WireGuard（`menu.d`、`rpcd`、`resources/*` 等窄目录）。
-宽的会盖住窄的，所以：
+> MaoFan（`/usr/libexec`、`/usr/share`、`/www/luci-static`）> WireGuard（`menu.d`、`rpcd`、`resources/*` 等窄目录）
+> 硬件加速（`menu.d`、`rpcd`、`resources/*` 四个窄目录，最晚叠到最上层）。宽的会盖住窄的，所以：
 
-1. 开机钩子按字典序 `zz-ddns-luci` < `zz-maofan-luci` < `zz-wg-luci`，**宽的先挂、窄的后挂**
+1. 开机钩子按字典序 `zz-ddns-luci` < `zz-maofan-luci` < `zz-wg-luci` < `zzz-hwaccel-luci`，**宽的先挂、窄的后挂**
 2. 每个 boot 脚本新挂完自己的目录后，按宽→窄重跑其它模块的 boot 脚本
 3. 合并区三层叠加：只读底层原貌（`/tmp/.ro-root`）→ 当前可见 → 自己的注入；判活用 `-ef` 而非查挂载表
 4. `/etc` 是 tmpfs，init 脚本、hotplug 脚本与配置由 `zz-*` 钩子和 crontab `@reboot` 每次开机复原
@@ -88,6 +93,7 @@ python tools/rsh.py "sh /plugins/ddns/uninstall.sh [--keep-files]"
 wireguard/   WireGuard：预编译二进制、已打补丁源码、注入层、部署工具
 maofan/      MaoFan 主题 + 仪表盘注入
 ddns/        DDNS（ddns-scripts + luci-app-ddns + resolveip）
+hwaccel/     海思 CFE / LSW PFE 硬件加速 LuCI 页面
 tools/       rsh.py —— 共用远程执行助手
 NOTICE.md    第三方组件与许可证
 LICENSE      MIT（本项目自身脚本与文档）

@@ -100,6 +100,11 @@ if [ "$FRESH" = 1 ]; then
 		/plugins/wg/wg-boot.sh >/dev/null 2>&1
 		log "已重跑 wg-boot"
 	fi
+	# 硬件加速模块是最晚挂的窄层，跟在宽挂载/wg 之后重建
+	if [ -x /plugins/hwaccel/hwaccel-boot.sh ]; then
+		/plugins/hwaccel/hwaccel-boot.sh >/dev/null 2>&1
+		log "已重跑 hwaccel-boot"
+	fi
 fi
 
 rm -f /tmp/luci-indexcache* 2>/dev/null

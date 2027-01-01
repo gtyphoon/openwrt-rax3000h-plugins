@@ -1,0 +1,292 @@
+'use strict';
+
+// luci.hwaccel — RAX3000H（海思 Hi5622 / CFE + LSW PFE）硬件加速状态与控制后端
+//
+// 数据全部来自海思原厂驱动暴露的 /proc/hsan 接口（hi_kcfe_lrn / hi_kcfe_lrn_l4 /
+// hi_lsw_pfe / hi_lsw_dp 内核模块），不依赖任何原厂用户态程序：
+//
+//   /proc/hsan/cfe/lrn/enable          学习加速总开关（0/1，默认 1）
+//   /proc/hsan/cfe/lrn/age_en          流表老化开关（0/1，默认 1）
+//   /proc/hsan/cfe/lrn/lrn_num         内核学习参数（只读展示）
+//   /proc/hsan/cfe/lrn/lrn_flush       写入任意值清空硬件加速流表
+//   /proc/hsan/cfe/l4/lrn_pkt_num      新建连接经过多少包后下发硬件（默认 5）
+//   /proc/hsan/cfe/l4/acc_fail_dump    加速失败原因计数（只读）
+//   /proc/hsan/cfe/l4/acc_fail_clr     写入任意值清零失败计数
+//   /proc/hsan/cfe/table/flow          CFE 学习流表（带 hw_acc/no_acc 状态）
+//   /proc/hsan/lsw/pfe/cnt             PFE 转发/NAPT 计数
+//   /proc/hsan/lsw/table/ipv4_flow     LSW 硬件 IPv4 流表统计
+//
+// 只读与写入都走 ucode 的 fs.readfile / fs.writefile，rpcd 以 root 运行。
+
+import { readfile, writefile, access } from 'fs';
+
+const PATH = {
+	enable:      '/proc/hsan/cfe/lrn/enable',
+	age_en:      '/proc/hsan/cfe/lrn/age_en',
+	lrn_num:     '/proc/hsan/cfe/lrn/lrn_num',
+	lrn_flush:   '/proc/hsan/cfe/lrn/lrn_flush',
+	lrn_pkt_num: '/proc/hsan/cfe/l4/lrn_pkt_num',
+	acc_fail:    '/proc/hsan/cfe/l4/acc_fail_dump',
+	acc_fail_clr:'/proc/hsan/cfe/l4/acc_fail_clr',
+	pfe_cnt:     '/proc/hsan/lsw/pfe/cnt',
+	flow:        '/proc/hsan/cfe/table/flow',
+	lsw_ipv4:    '/proc/hsan/lsw/table/ipv4_flow'
+};
+
+const MAX_FLOWS = 300;
+
+function exists(path) {
+	return access(path) ? true : false;
+}
+
+function readText(path) {
+	try {
+		const s = readfile(path);
+		return s ? s : '';
+	} catch (e) {
+		return '';
+	}
+}
+
+function readInt(path) {
+	const s = trim(readText(path));
+	return length(s) ? +s : null;
+}
+
+function parseTableStat(text) {
+	const first = split(text, '\n')[0] ?? '';
+	const m = match(first, /total=([0-9]+),alloc=([0-9]+),peak=([0-9]+)/);
+	if (!m)
+		return { total: 0, alloc: 0, peak: 0 };
+	return { total: +m[1], alloc: +m[2], peak: +m[3] };
+}
+
+// 解析 PFE 计数文件，按 "--------- [section] ---------" 分段
+function parsePfe(text) {
+	const out = {};
+	let cur = null;
+	const lines = split(text, '\n');
+	for (let i = 0; i < length(lines); i++) {
+		const ln = trim(lines[i]);
+		if (!length(ln) || substr(ln, 0, 1) == '*')
+			continue;
+		if (substr(ln, 0, 1) == '-') {
+			const a = split(ln, '[');
+			if (length(a) > 1) {
+				const b = split(a[1], ']');
+				cur = trim(b[0]);
+				if (length(cur))
+					out[cur] = {};
+			}
+			continue;
+		}
+		if (!cur)
+			continue;
+		const kv = split(ln, '=');
+		if (length(kv) >= 2)
+			out[cur][trim(kv[0])] = +trim(kv[1]);
+	}
+	return out;
+}
+
+// 解析 "check_cnt          :262766" 形式的失败计数
+function parseAccFail(text) {
+	const out = {};
+	const lines = split(text, '\n');
+	for (let i = 0; i < length(lines); i++) {
+		const ln = trim(lines[i]);
+		if (!length(ln))
+			continue;
+		const p = split(ln, ':');
+		if (length(p) >= 2) {
+			const k = trim(p[0]);
+			if (length(k))
+				out[k] = +trim(substr(ln, length(p[0]) + 1));
+		}
+	}
+	return out;
+}
+
+// 解析 /proc/hsan/cfe/table/flow，每 4 行一条流：
+//   id=...
+//   [key]:id=...,sip=...,dip=...,protocol=6,sport=...,dport=...
+//   [info]:id=...,lib=l4_tcp,igr_dev=eth1,egr_dev=eth0,dir=lantolan,...
+//   [act]:id=...,pkt_cnt=5,status=hw_acc,flow_id=3870,br_flag=0
+function parseFlows(text) {
+	const lines = split(text, '\n');
+	const flows = [];
+	const counts = { hw_acc: 0, no_acc: 0 };
+	let cur = null;
+	for (let i = 0; i < length(lines); i++) {
+		const ln = trim(lines[i]);
+		if (!length(ln) || substr(ln, 0, 1) == '*')
+			continue;
+		if (substr(ln, 0, 3) == 'id=') {
+			cur = {
+				id: trim(substr(ln, 3)),
+				sip: '', dip: '', proto: '', sport: '', dport: '',
+				lib: '', igr_dev: '', egr_dev: '', dir: '',
+				pkt_cnt: 0, status: '', flow_id: ''
+			};
+			push(flows, cur);
+			continue;
+		}
+		if (!cur)
+			continue;
+		let body = null;
+		if (substr(ln, 0, 6) == '[key]:')
+			body = substr(ln, 6);
+		else if (substr(ln, 0, 7) == '[info]:')
+			body = substr(ln, 7);
+		else if (substr(ln, 0, 6) == '[act]:')
+			body = substr(ln, 6);
+		if (body == null)
+			continue;
+		const kvs = split(body, ',');
+		for (let j = 0; j < length(kvs); j++) {
+			const s = trim(kvs[j]);
+			const eq = index(s, '=');
+			if (eq <= 0)
+				continue;
+			const k = trim(substr(s, 0, eq));
+			const v = trim(substr(s, eq + 1));
+			if (k == 'protocol') cur.proto = v;
+			else if (k == 'pkt_cnt') cur.pkt_cnt = +v;
+			else if (k == 'sip' || k == 'dip' || k == 'sport' || k == 'dport' ||
+			         k == 'lib' || k == 'igr_dev' || k == 'egr_dev' ||
+			         k == 'dir' || k == 'status' || k == 'flow_id')
+				cur[k] = v;
+		}
+	}
+
+	for (let i = 0; i < length(flows); i++) {
+		const st = flows[i].status;
+		if (st == 'hw_acc')
+			counts.hw_acc++;
+		else if (st == 'no_acc')
+			counts.no_acc++;
+	}
+
+	return {
+		counts: counts,
+		total: length(flows),
+		flows: slice(flows, 0, MAX_FLOWS)
+	};
+}
+
+function status() {
+	const available = exists(PATH.enable);
+	const res = {
+		available: available,
+		modules: {
+			lrn: exists('/sys/module/hi_kcfe_lrn'),
+			lrn_l4: exists('/sys/module/hi_kcfe_lrn_l4'),
+			pfe: exists('/sys/module/hi_lsw_pfe'),
+			dp: exists('/sys/module/hi_lsw_dp')
+		}
+	};
+	if (!available)
+		return res;
+
+	res.enable = readInt(PATH.enable);
+	res.age_en = readInt(PATH.age_en);
+	res.lrn_num = readInt(PATH.lrn_num);
+	res.lrn_pkt_num = readInt(PATH.lrn_pkt_num);
+
+	const ftext = readText(PATH.flow);
+	res.flow_stat = parseTableStat(ftext);
+	const parsed = parseFlows(ftext);
+	res.flow_counts = parsed.counts;
+	res.flows_total = parsed.total;
+	res.flows = parsed.flows;
+
+	res.lsw_ipv4 = parseTableStat(readText(PATH.lsw_ipv4));
+	res.pfe = parsePfe(readText(PATH.pfe_cnt));
+	res.acc_fail = parseAccFail(readText(PATH.acc_fail));
+
+	return res;
+}
+
+function writeValue(path, value, label) {
+	try {
+		writefile(path, `${value}\n`);
+	} catch (e) {
+		return `${label} 写入失败: ${e}`;
+	}
+	return null;
+}
+
+const methods = {
+	getStatus: {
+		call: function() {
+			return status();
+		}
+	},
+
+	setConfig: {
+		args: { enable: '', age_en: '', lrn_pkt_num: '' },
+		call: function(req) {
+			const a = req.args ?? {};
+			if (!exists(PATH.enable))
+				return { ok: false, error: '本机没有海思硬件加速接口（/proc/hsan/cfe/lrn/enable）' };
+
+			const updated = [];
+
+			if (a.enable != null && `${a.enable}` !== '') {
+				const v = +a.enable;
+				if (v != 0 && v != 1)
+					return { ok: false, error: 'enable 只能为 0 或 1' };
+				const err = writeValue(PATH.enable, v, 'enable');
+				if (err) return { ok: false, error: err };
+				if (readInt(PATH.enable) != v)
+					return { ok: false, error: 'enable 写入后读回不一致' };
+				push(updated, 'enable');
+			}
+
+			if (a.age_en != null && `${a.age_en}` !== '') {
+				const v = +a.age_en;
+				if (v != 0 && v != 1)
+					return { ok: false, error: 'age_en 只能为 0 或 1' };
+				const err = writeValue(PATH.age_en, v, 'age_en');
+				if (err) return { ok: false, error: err };
+				if (readInt(PATH.age_en) != v)
+					return { ok: false, error: 'age_en 写入后读回不一致' };
+				push(updated, 'age_en');
+			}
+
+			if (a.lrn_pkt_num != null && `${a.lrn_pkt_num}` !== '') {
+				const raw = trim(`${a.lrn_pkt_num}`);
+				if (!match(raw, /^[0-9]+$/))
+					return { ok: false, error: 'lrn_pkt_num 需为 1–65535 的整数' };
+				const v = +raw;
+				if (v < 1 || v > 65535)
+					return { ok: false, error: 'lrn_pkt_num 需为 1–65535 的整数' };
+				const err = writeValue(PATH.lrn_pkt_num, v, 'lrn_pkt_num');
+				if (err) return { ok: false, error: err };
+				push(updated, 'lrn_pkt_num');
+			}
+
+			return { ok: true, updated: updated };
+		}
+	},
+
+	flush: {
+		call: function() {
+			if (!exists(PATH.lrn_flush))
+				return { ok: false, error: '接口不存在' };
+			const err = writeValue(PATH.lrn_flush, 1, 'lrn_flush');
+			return err ? { ok: false, error: err } : { ok: true };
+		}
+	},
+
+	clearFail: {
+		call: function() {
+			if (!exists(PATH.acc_fail_clr))
+				return { ok: false, error: '接口不存在' };
+			const err = writeValue(PATH.acc_fail_clr, 1, 'acc_fail_clr');
+			return err ? { ok: false, error: err } : { ok: true };
+		}
+	}
+};
+
+return { 'luci.hwaccel': methods };

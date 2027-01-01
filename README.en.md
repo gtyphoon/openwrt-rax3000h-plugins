@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | **English**
 
-Three add-on modules for the **RAX3000H** running OpenWrt 25.12.6 / LuCI master /
+Four add-on modules for the **RAX3000H** running OpenWrt 25.12.6 / LuCI master /
 Cortex-A9 soft-float — a box whose **kernel has no WireGuard, whose rootfs is a read-only
 squashfs without overlayfs, and where opkg/apk cannot install packages**.
 
@@ -16,8 +16,9 @@ exactly like stock OpenWrt.
 | **WireGuard** | Network → Interfaces → protocol "WireGuard VPN", Status → WireGuard, `wg` on the CLI | [wireguard/README.en.md](wireguard/README.en.md) |
 | **MaoFan theme** | MaoFan (猫点饭) LuCI theme + dashboard | [maofan/README.md](maofan/README.md) |
 | **DDNS** | Services → Dynamic DNS (ddns-scripts 2.8.7 + luci-app-ddns + Chinese UI) | [ddns/README.md](ddns/README.md) |
+| **Hardware acceleration** | Status → Hardware Acceleration: HiSilicon CFE / LSW PFE flow table, counters, switches and flush | [hwaccel/README.md](hwaccel/README.md) |
 
-Any module can be installed alone; all three can live together on one device.
+Any module can be installed alone; all four can live together on one device.
 
 > The firmware comes from [Huge-Lee/RAX3000H-OpenWrt](https://github.com/Huge-Lee/RAX3000H-OpenWrt).
 > This project is an add-on running on it — not a fork, no shared code lineage.
@@ -27,7 +28,7 @@ Any module can be installed alone; all three can live together on one device.
 | Need | Detail |
 |---|---|
 | Device | RAX3000H with the firmware above |
-| Free space in `/plugins` | WireGuard ~1.4 MB, MaoFan ~0.8 MB, DDNS ~0.2 MB |
+| Free space in `/plugins` | WireGuard ~1.4 MB, MaoFan ~0.8 MB, DDNS ~0.2 MB, Hardware acceleration <0.1 MB |
 | Device SSH | root password (scripts default to `root/root`) |
 | Your computer | Python 3.8+ with `paramiko` |
 
@@ -51,6 +52,7 @@ Run what you need (use your own IP and password; each is safe to re-run):
 python wireguard/tools/deploy.py --host 192.168.77.1 --password root   # WireGuard
 python maofan/deploy.py          --host 192.168.77.1 --password root   # MaoFan theme
 python ddns/deploy.py            --host 192.168.77.1 --password root   # DDNS
+python hwaccel/deploy.py         --host 192.168.77.1 --password root   # Hardware acceleration
 ```
 
 Hard-refresh LuCI (Ctrl+F5) afterwards to see the new entries. Configuration and usage
@@ -62,6 +64,7 @@ for each module are in its own README.
 python tools/rsh.py -f wireguard/tools/verify.sh   # WireGuard, 27 checks
 python tools/rsh.py -f maofan/verify.sh            # MaoFan, 46 checks
 python tools/rsh.py "sh /plugins/ddns/verify.sh"   # DDNS, 53 checks
+python tools/rsh.py -f hwaccel/verify.sh           # Hardware acceleration, 56 checks
 ```
 
 `tools/rsh.py` is the shared remote-shell helper: `python tools/rsh.py "command"` or
@@ -71,23 +74,26 @@ python tools/rsh.py "sh /plugins/ddns/verify.sh"   # DDNS, 53 checks
 
 All modules keep their `/etc/config/` settings (interfaces, theme options, DDNS rules) by
 default — a reinstall brings everything back. Uninstalling any module restores the
-injections of the others.
+injections of the others. Uninstalling hardware acceleration removes only its LuCI page
+and injection; kernel modules and acceleration state are left untouched.
 
 ```sh
 python wireguard/tools/uninstall.py [--keep-files]
 python tools/rsh.py "sh /plugins/maofan/uninstall.sh [--keep-files]"
 python tools/rsh.py "sh /plugins/ddns/uninstall.sh [--keep-files]"
+python tools/rsh.py "sh /plugins/hwaccel/uninstall.sh [--keep-files]"
 ```
 
-## How the three coexist
+## How the four coexist
 
-All three inject into the read-only rootfs, with different mount widths: DDNS (`/usr/lib`,
+All modules inject into the read-only rootfs, with different mount widths: DDNS (`/usr/lib`,
 `/usr/bin`, `/usr/share`, `/www/luci-static`) > MaoFan (`/usr/libexec`, `/usr/share`,
-`/www/luci-static`) > WireGuard (narrow dirs like `menu.d`, `rpcd`, `resources/*`). A wider
-mount hides the narrower ones, so:
+`/www/luci-static`) > WireGuard (narrow dirs like `menu.d`, `rpcd`, `resources/*`) >
+hardware acceleration (`menu.d`, `rpcd`, `resources/*`, four narrow dirs layered last on
+top). A wider mount hides the narrower ones, so:
 
-1. Boot hooks are named `zz-ddns-luci` < `zz-maofan-luci` < `zz-wg-luci`, so the **widest
-   mounts first, the narrowest last**
+1. Boot hooks are named `zz-ddns-luci` < `zz-maofan-luci` < `zz-wg-luci` < `zzz-hwaccel-luci`,
+   so the **widest mounts first, the narrowest last**
 2. After mounting its own directories, each boot script re-runs the narrower modules' boot
    scripts (wide → narrow)
 3. Merge directories are built in three layers: pristine read-only bottom
@@ -102,6 +108,7 @@ mount hides the narrower ones, so:
 wireguard/   WireGuard: prebuilt binaries, patched sources, injection layer, deploy tools
 maofan/      MaoFan theme + dashboard injection
 ddns/        DDNS (ddns-scripts + luci-app-ddns + resolveip)
+hwaccel/     HiSilicon CFE / LSW PFE hardware acceleration LuCI page
 tools/       rsh.py — shared remote-shell helper
 NOTICE.md    third-party components and licenses
 LICENSE      MIT (this project's own scripts and docs)

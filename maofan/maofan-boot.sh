@@ -97,6 +97,11 @@ if [ "$FRESH" = 1 ] && [ -x /plugins/wg/wg-boot.sh ]; then
 	/plugins/wg/wg-boot.sh >/dev/null 2>&1
 	log "已重建 WireGuard 注入"
 fi
+# 硬件加速页面是所有窄挂载里最晚的一层，宽挂载重建后同样要重新叠上来
+if [ "$FRESH" = 1 ] && [ -x /plugins/hwaccel/hwaccel-boot.sh ]; then
+	/plugins/hwaccel/hwaccel-boot.sh >/dev/null 2>&1
+	log "已重建硬件加速注入"
+fi
 
 rm -f /tmp/luci-indexcache* 2>/dev/null
 rm -rf /tmp/luci-modulecache 2>/dev/null

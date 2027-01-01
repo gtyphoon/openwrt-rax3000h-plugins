@@ -49,7 +49,10 @@ fi
 pidof boringtun-cli >/dev/null 2>&1 && echo "  警告：boringtun 仍在运行" || echo "  boringtun 已停"
 
 echo
-echo "== 2/6 拆除 bind mount =="
+echo "== 2/7 拆除 bind mount =="
+# 每层重跑/安装都会在顶层再叠一层 bind，且 hwaccel / ddns / maofan 等其它模块
+# 可能叠在本模块之上，umount 一次只能拆最上面一层，所以逐层循环拆净；
+# 被 netifd/rpcd 占住的用惰性拆除，不要为此停 network（会断掉 SSH）。
 for d in /lib/netifd/proto \
          /www/luci-static/resources/protocol \
          /www/luci-static/resources/view \
@@ -57,23 +60,39 @@ for d in /lib/netifd/proto \
          /usr/share/rpcd/ucode \
          /usr/share/rpcd/acl.d \
          /usr/bin ; do
-	if grep -qs " $d " /proc/mounts; then
-		# netifd / rpcd 会占住其中两个，普通 umount 报 EBUSY，
-		# 用惰性拆除；不要为此停 network（会断掉 SSH）。
+	n=0
+	lazy=0
+	while grep -qs " $d " /proc/mounts; do
 		if umount "$d" 2>/dev/null; then
-			echo "  umount    $d"
-		elif umount -l "$d" 2>/dev/null; then
-			echo "  umount -l $d（被占用，惰性拆除）"
-		else
-			echo "  失败      $d"
+			n=$((n + 1)); lazy=0; continue
 		fi
-	fi
+		if umount -l "$d" 2>/dev/null; then
+			lazy=$((lazy + 1))
+			[ "$lazy" -ge 2 ] && break
+			continue
+		fi
+		break
+	done
+	[ "$n" -gt 0 ] && echo "  已拆 $d ×$n"
 done
-rm -rf "$MERGE"
+
+# 扫尾：把残留的 //deleted 惰性挂载（路径上方仍压着它的）再从顶层摘掉
+i=0
+while [ $i -lt 30 ]; do
+	i=$((i + 1))
+	paths=$(awk '$4 ~ /\/\/deleted$/ {print $5}' /proc/self/mountinfo | sort -u)
+	[ -z "$paths" ] && break
+	left=0
+	for p in $paths; do
+		umount "$p" 2>/dev/null || { umount -l "$p" 2>/dev/null; left=1; }
+	done
+	[ "$left" = 1 ] && break
+done
+rm -rf "$MERGE" /tmp/.ddns-luci /tmp/.maofan-luci /tmp/.hwaccel-luci
 echo "  合并区已清理"
 
 echo
-echo "== 3/6 摘除开机自启 =="
+echo "== 3/7 摘除开机自启 =="
 rm -f "$HOOK"
 [ -e "$HOOK" ] && echo "  钩子删除失败" || echo "  已删 $HOOK"
 if [ -f /etc/crontabs/root ]; then
@@ -86,18 +105,7 @@ fi
 /etc/init.d/cron restart >/dev/null 2>&1
 
 echo
-echo "== 4/6 重载服务 =="
-/etc/init.d/rpcd restart >/dev/null 2>&1
-echo "  rpcd 已重启"
-/etc/init.d/uhttpd restart >/dev/null 2>&1
-echo "  uhttpd 已重启"
-/etc/init.d/network restart >/dev/null 2>&1
-echo "  network 已重启（netifd 丢掉 wireguard proto）"
-sleep 3
-rm -f /tmp/luci-indexcache* 2>/dev/null
-
-echo
-echo "== 5/6 删除部署文件 =="
+echo "== 4/7 删除部署文件 =="
 if [ "$KEEP" = 1 ]; then
 	echo "  --keep-files：保留 $WGROOT，可随时 install.sh 重装"
 else
@@ -112,7 +120,48 @@ else
 fi
 
 echo
-echo "== 6/6 结果核对 =="
+echo "== 5/7 复原其它注入（宽→窄） =="
+# 先临时挪走 wg-boot.sh，避免 ddns/maofan 的 boot 脚本又把它重跑回来
+DISABLED_WGBOOT=0
+if [ "$KEEP" = 1 ] && [ -e "$WGROOT/wg-boot.sh" ]; then
+	mv "$WGROOT/wg-boot.sh" "$WGROOT/wg-boot.sh.uninstall" && DISABLED_WGBOOT=1
+fi
+if [ -x /plugins/ddns/ddns-boot.sh ]; then
+	/plugins/ddns/ddns-boot.sh >/dev/null 2>&1
+	echo "  已重跑 ddns-boot.sh（含 maofan / hwaccel）"
+	[ -x /etc/init.d/maofan-collector ] && /etc/init.d/maofan-collector start >/dev/null 2>&1
+else
+	if [ -x /plugins/maofan/maofan-boot.sh ]; then
+		/plugins/maofan/maofan-boot.sh >/dev/null 2>&1
+		echo "  已重跑 maofan-boot.sh"
+		[ -x /etc/init.d/maofan-collector ] && /etc/init.d/maofan-collector start >/dev/null 2>&1
+	fi
+	if [ -x /plugins/hwaccel/hwaccel-boot.sh ]; then
+		/plugins/hwaccel/hwaccel-boot.sh >/dev/null 2>&1
+		echo "  已重跑 hwaccel-boot.sh"
+	fi
+	if [ ! -x /plugins/maofan/maofan-boot.sh ] && [ ! -x /plugins/hwaccel/hwaccel-boot.sh ]; then
+		echo "  无其它注入，跳过"
+	fi
+fi
+if [ "$DISABLED_WGBOOT" = 1 ] && [ -e "$WGROOT/wg-boot.sh.uninstall" ]; then
+	mv "$WGROOT/wg-boot.sh.uninstall" "$WGROOT/wg-boot.sh"
+fi
+
+echo
+echo "== 6/7 重载服务 =="
+/etc/init.d/rpcd restart >/dev/null 2>&1
+echo "  rpcd 已重启"
+/etc/init.d/uhttpd restart >/dev/null 2>&1
+echo "  uhttpd 已重启"
+/etc/init.d/network restart >/dev/null 2>&1
+echo "  network 已重启（netifd 丢掉 wireguard proto）"
+sleep 3
+rm -f /tmp/luci-indexcache* 2>/dev/null
+rm -rf /tmp/luci-modulecache 2>/dev/null
+
+echo
+echo "== 7/7 结果核对 =="
 bad=0
 for p in /lib/netifd/proto/wireguard.sh \
          /www/luci-static/resources/protocol/wireguard.js \

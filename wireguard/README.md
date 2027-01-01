@@ -217,7 +217,7 @@ wireguard/
 └── README*.md      本模块文档
 ```
 
-仓库根目录的 `tools/rsh.py` 是三个模块共用的设备远程执行助手。
+仓库根目录的 `tools/rsh.py` 是四个模块共用的设备远程执行助手。
 
 重编译（Linux）：`wireguard/build/build.sh` 直接用 `src/` 的已打补丁源码，无需联网；
 产物用 `wireguard/build/check-vfp.sh` 验证不含 VFP 指令。

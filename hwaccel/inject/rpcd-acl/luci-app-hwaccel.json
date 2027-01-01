@@ -1,0 +1,15 @@
+{
+	"luci-app-hwaccel": {
+		"description": "Grant access to HiSilicon hardware acceleration status and controls",
+		"read": {
+			"ubus": {
+				"luci.hwaccel": [ "getStatus" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"luci.hwaccel": [ "setConfig", "flush", "clearFail" ]
+			}
+		}
+	}
+}

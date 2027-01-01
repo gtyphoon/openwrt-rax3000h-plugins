@@ -238,7 +238,7 @@ wireguard/
 └── README*.md      this module's docs
 ```
 
-`tools/rsh.py` at the repository root is the shared remote-shell helper used by all three modules.
+`tools/rsh.py` at the repository root is the shared remote-shell helper used by all four modules.
 
 Rebuild (on Linux): `wireguard/build/build.sh` uses the patched sources in `src/` directly, no network
 fetch; validate the output with `wireguard/build/check-vfp.sh`.

@@ -86,8 +86,8 @@ if [ -x /plugins/wg/wg-boot.sh ]; then
 	chk "wg ACL 共存" "[ -f /usr/share/rpcd/acl.d/luci-wireguard.json ]"
 	chk "wg 前端共存" "[ -f /www/luci-static/resources/view/wireguard/status.js ]"
 	chk "wg proto 生效" "live /lib/netifd/proto /tmp/.wg-luci/netifd"
-	chk "wg 菜单挂载生效" "live /usr/share/luci/menu.d /tmp/.wg-luci/menu"
-	chk "wg 视图挂载生效" "live /www/luci-static/resources/view /tmp/.wg-luci/view"
+	chk "wg 菜单挂载生效" "grep -q 'admin/status/wireguard' /usr/share/luci/menu.d/luci-proto-wireguard.json"
+	chk "wg 视图挂载生效" "grep -q 'luci.wireguard' /www/luci-static/resources/view/wireguard/status.js"
 else
 	echo "  （未安装 WireGuard，跳过）"
 fi

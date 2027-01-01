@@ -124,5 +124,11 @@ bind_usrbin
 
 # LuCI 菜单/ACL 缓存
 rm -f /tmp/luci-indexcache* 2>/dev/null
+rm -rf /tmp/luci-modulecache 2>/dev/null
+
+# 若装了硬件加速页面（最晚挂的窄层），在本模块挂载后把它重新叠到最上层
+if [ -x /plugins/hwaccel/hwaccel-boot.sh ]; then
+	/plugins/hwaccel/hwaccel-boot.sh >/dev/null 2>&1
+fi
 
 exit 0

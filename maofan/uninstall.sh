@@ -58,6 +58,10 @@ if [ -x /plugins/wg/wg-boot.sh ]; then
 else
 	echo "  未安装 WireGuard，跳过"
 fi
+if [ -x /plugins/hwaccel/hwaccel-boot.sh ]; then
+	/plugins/hwaccel/hwaccel-boot.sh >/dev/null 2>&1
+	echo "  已重跑 hwaccel-boot.sh"
+fi
 
 echo
 echo "== 6/6 清理 =="

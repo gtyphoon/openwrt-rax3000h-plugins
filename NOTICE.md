@@ -59,6 +59,12 @@ boringtun 是 BSD-3-Clause，分发二进制需保留其版权声明与许可证
 | luci-app-ddns / luci-i18n-ddns-zh-cn | 26.363 | Apache-2.0 | 否，原样使用 |
 | resolveip | 2 | GPL-2.0 | 否，原样使用 |
 
+## hwaccel/
+
+本模块全部脚本与前端文件为本项目所写（MIT），不包含任何海思原厂二进制、内核模块或驱动源码。
+它只读取/写入设备原厂内核模块（`hi_kcfe_lrn`、`hi_kcfe_lrn_l4`、`hi_lsw_pfe`、`hi_lsw_dp`）
+通过 `/proc/hsan` 暴露的运行时接口；这些内核模块随设备固件提供，不在本仓库分发。
+
 ## 本项目自身代码
 
 除上述第三方组件外，本仓库的脚本、注入层、构建工具与文档为 **MIT**（见 `LICENSE`），
