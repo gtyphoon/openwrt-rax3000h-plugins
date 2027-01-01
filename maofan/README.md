@@ -96,6 +96,7 @@ uci set luci.main.mediaurlbase='/luci-static/bootstrap'; uci commit luci
 | `maofan.main.update_check` | `0` | Web 在线升级走 opkg/apk，本机装不了包 |
 | 仪表盘「存储」数据源 | `/plugins`（`overrides/usrshare/maofan/snapshot.uc`） | 根是只读 squashfs，ubus 的 `root` 恒报 2560K / 0 可用。`/plugins` 才是唯一可写的持久区，与「状态 → 概览」的「数据空间」一致 |
 | 仪表盘 WiFi 温度 | 同一份 `snapshot.uc` | 上游只认 `mwctl/iwpriv stat`（MTK）且只找 `/usr/sbin`、`/sbin`；本机 `iwpriv` 在 `/bin`，海思 Hi5622 用私有 ioctl `iwpriv vap0/vap8 get_temp`。已兼容两种查询并把 2.4G/5G 结果写入标准字段 `temperatures.wifi` / `wifi_details` |
+| 仪表盘「流量加速」 | 同一份 `snapshot.uc` | 上游只检测防火墙 flow_offloading、TurboACC、MTK HNAT、Qualcomm NSS/ECM；RAX3000H 由海思 CFE/LSW PFE 提供加速，增加读取 `/proc/hsan/cfe/lrn/enable`（`hwaccel` 页面控制的同一开关），开启时显示「CFE 硬件加速」 |
 
 `inject/` 仍保持上游原样；覆盖文件放 `overrides/usrshare/...`（`usrshare` 对应合并区 `/usr/share`），
 `maofan-boot.sh` 每次绑定后把它们覆盖进合并区。`snapshot.uc` 内以 `RAX3000H:` 注释标出新增段。
@@ -113,7 +114,7 @@ maofan/
 ├── maofan-boot.sh   bind mount 注入 + /etc 复原，幂等
 ├── install.sh       一次性安装
 ├── uninstall.sh     一键卸载（恢复 Bootstrap，复原 WireGuard）
-├── verify.sh        48 项只读自检（含底层原始文件完整性比对）
+├── verify.sh        49 项只读自检（含底层原始文件完整性比对）
 └── deploy.py        推送 + 安装
 ```
 
@@ -122,7 +123,7 @@ maofan/
 下载新版三个 `*_all.ipk`，解开取 `data.tar.gz` 内容替换 `inject/`，再跑 `deploy.py`。
 `inject/` 是上游原样文件，不要在里面改东西——本机适配放在 `install.sh` 的 uci 设置
 和 `overrides/` 的完整覆盖文件里；升级后若上游 `snapshot.uc` 的取数逻辑变了，
-按新文件重新合并 `overrides/usrshare/maofan/snapshot.uc` 中两段 `RAX3000H:` 改动即可。
+按新文件重新合并 `overrides/usrshare/maofan/snapshot.uc` 中三段 `RAX3000H:` 改动即可。
 
 ## 许可
 

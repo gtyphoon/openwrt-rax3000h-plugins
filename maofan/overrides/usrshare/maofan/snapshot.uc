@@ -540,7 +540,7 @@ sort(radios, (a, b) => {
 
 let self_pid = fs.readlink('/proc/self') ?? ('' + now);
 
-// Wi-Fi temperature (open-source mac80211/hwmon + closed-source mwctl/iwpriv fallback)
+// RAX3000H: Wi-Fi temperature (open-source mac80211/hwmon + closed-source mwctl/iwpriv fallback)
 // Skip hwmon Wi-Fi scan on pure-wired routers with neither wireless interfaces nor ieee80211 PHYs (#105)
 let wifi_temps = [];
 let has_wifi_hw = length(radios) > 0 || length(fs.glob('/sys/class/ieee80211/phy*') ?? []) > 0;
@@ -656,12 +656,17 @@ function collect_features() {
 		fs.access('/sys/kernel/debug/ecm/ecm_nss_ipv4') || fs.access('/sys/kernel/debug/ecm/ecm_ppe_ipv4') || nss_uci == '1');
 	let nss_on = ecm_loaded && !ecm_stopped && nss_hw_present;
 	let ecm_sfe_on = ecm_loaded && !ecm_stopped && !nss_hw_present;
+	// RAX3000H: 海思 Hi5622 CFE/LSW PFE 硬件加速（hwaccel 页面控制同一个内核入口）
+	let hsan_enable = trim(fs.readfile('/proc/hsan/cfe/lrn/enable') ?? '');
+	let hsan_on = hsan_enable == '1';
 
 	let offload;
 	if (hnat_hook == 'enabled' || mtkhnat_uci_on)
 		offload = { enabled: true, mode: 'hw', label: '硬件加速' };
 	else if (nss_on)
 		offload = { enabled: true, mode: 'hw', label: 'NSS 硬件加速' };
+	else if (hsan_on)
+		offload = { enabled: true, mode: 'hw', label: 'CFE 硬件加速' };
 	else if (ta_has_fp && (ta_fp == 'none' || ta_fp == '0' || ta_fp == 'off' || ta_fp == 'disabled'))
 		offload = { enabled: false, mode: 'off', label: '未开启加速' };
 	else if (fw_hw || mtk_hnat_on || ta_fp == 'hw' || ta_other_hnat || ta_fp == 'flow_offloading_hw' || (ta_fp == 'flow_offloading' && ta_fo_hw))

@@ -48,6 +48,7 @@ else
 fi
 chk "snapshot 含本机型号" "echo \"\$SNAP\" | grep -q RAX3000H"
 chk "snapshot 含 WiFi 温度" "echo \"\$SNAP\" | tr -d ' \t\n' | grep -q '\"wifi\":[0-9]'"
+chk "snapshot 流量加速识别 CFE" "echo \"\$SNAP\" | grep -q '\"label\": \"CFE 硬件加速\"'"
 
 echo
 echo "===== 5. 采集器 ====="
