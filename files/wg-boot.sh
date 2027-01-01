@@ -22,17 +22,21 @@ bind_dir() {
 
 	# 已挂载：只把注入源重新叠加进合并区，使升级无需 umount 即可生效
 	# （/lib/netifd/proto、/usr/share/rpcd/ucode 等被进程占用，通常卸不掉）
-	if grep -qs " $dst " /proc/mounts; then
-		if [ -d "$MERGE/$name" ]; then
-			cp -a "$src/." "$MERGE/$name/" 2>/dev/null
-			return 0
-		fi
-		# 挂载还在但合并区已被清掉（例如 /tmp 被清理）：
-		# 此时挂载指向已删除的 inode，往原路径新建目录也透不过来，
-		# 必须惰性拆除后走下面的完整重建。
-		log "$name: 合并区丢失，惰性拆除后重建"
-		umount -l "$dst" 2>/dev/null
+	#
+	# 判据必须是「合并区就是目标路径当前内容」，不能只看 /proc/mounts 有没有这一行：
+	#   - 惰性拆除（umount -l）后的残留条目仍占着同一路径；
+	#   - 若别的组件在更上层目录（如 /usr/share、/www/luci-static）挂了 bind，
+	#     我们的挂载会被盖住，路径上看到的已不是合并区。
+	# 这两种情况下走快路径会静默失效。-ef 比对设备号+inode，能准确区分。
+	if [ -d "$MERGE/$name" ] && [ "$dst" -ef "$MERGE/$name" ]; then
+		cp -a "$src/." "$MERGE/$name/" 2>/dev/null
+		return 0
 	fi
+
+	# 不是我们的合并在最上层（未挂载 / 被更宽的 bind 盖住 / 合并区曾丢失）。
+	# 这里不做 umount：目标目录常被 netifd、rpcd 占用，umount -l 只会留下
+	# 不生效的 //deleted 残留条目。直接把新合并区叠在最上层即可生效。
+	[ -d "$MERGE/$name" ] || log "$name: 重新建立注入"
 
 	work="$MERGE/$name"
 	mkdir -p "$work" || return 1
@@ -66,15 +70,14 @@ bind_usrbin() {
 	dst=/usr/bin
 	work="$MERGE/usrbin"
 
+	if [ -d "$work" ] && [ "$dst" -ef "$work" ]; then
+		[ -d "$INJ/usr-bin" ] && { cp -a "$INJ/usr-bin/." "$work/" 2>/dev/null; chmod +x "$work"/* 2>/dev/null; }
+		ln -sf "$WGROOT/bin/wg"            "$work/wg"
+		ln -sf "$WGROOT/bin/boringtun-cli" "$work/boringtun-cli"
+		return 0
+	fi
 	if grep -qs " $dst " /proc/mounts; then
-		if [ -d "$work" ]; then
-			[ -d "$INJ/usr-bin" ] && { cp -a "$INJ/usr-bin/." "$work/" 2>/dev/null; chmod +x "$work"/* 2>/dev/null; }
-			ln -sf "$WGROOT/bin/wg"            "$work/wg"
-			ln -sf "$WGROOT/bin/boringtun-cli" "$work/boringtun-cli"
-			return 0
-		fi
-		log "usrbin: 合并区丢失，惰性拆除后重建"
-		umount -l "$dst" 2>/dev/null
+		log "usrbin: 重新建立注入"
 	fi
 
 	mkdir -p "$work" || return 1
