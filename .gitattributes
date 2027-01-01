@@ -12,11 +12,15 @@ LICENSE text eol=lf
 .gitignore text eol=lf
 .gitattributes text eol=lf
 
-# 无扩展名的脚本与二进制
-files/inject/usr-bin/wireguard_watchdog text eol=lf
-files/inject/rpcd-ucode/luci.wireguard  text eol=lf
-ref/O25_wireguard_watchdog              text eol=lf
-ref/P4_ucode_luci.wireguard             text eol=lf
-bin/wg            binary
-bin/boringtun-cli binary
+# 无扩展名的脚本
+wireguard/files/inject/usr-bin/wireguard_watchdog text eol=lf
+wireguard/files/inject/rpcd-ucode/luci.wireguard  text eol=lf
+wireguard/ref/O25_wireguard_watchdog              text eol=lf
+wireguard/ref/P4_ucode_luci.wireguard             text eol=lf
+
+# 二进制
+wireguard/bin/wg                               binary
+wireguard/bin/boringtun-cli                    binary
+ddns/inject/usr/bin/resolveip                  binary
+ddns/inject/usr/lib/lua/luci/i18n/ddns.zh-cn.lmo binary
 *.tar.gz          binary
