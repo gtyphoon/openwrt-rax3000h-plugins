@@ -60,7 +60,7 @@ for each module are in its own README.
 
 ```sh
 python tools/rsh.py -f wireguard/tools/verify.sh   # WireGuard, 27 checks
-python tools/rsh.py -f maofan/verify.sh            # MaoFan, 44 checks
+python tools/rsh.py -f maofan/verify.sh            # MaoFan, 46 checks
 python tools/rsh.py "sh /plugins/ddns/verify.sh"   # DDNS, 53 checks
 ```
 

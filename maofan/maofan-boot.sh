@@ -71,6 +71,13 @@ bind_dir usrlibexec "$INJ/usr/libexec"     /usr/libexec
 bind_dir usrshare   "$INJ/usr/share"       /usr/share
 bind_dir wwwstatic  "$INJ/www/luci-static" /www/luci-static
 
+# 本机覆盖文件：inject/ 保持上游原样，需要改上游文件的地方放 overrides/<合并区名>/…
+# （overrides/usrshare/x 对应 /usr/share/x）。绑定后覆盖进合并区即可实时生效。
+# 目前只有 usrshare/maofan/snapshot.uc：仪表盘「存储」改看 /plugins，原因见该文件内注释。
+for name in usrlibexec usrshare wwwstatic; do
+	[ -d "$ROOT/overrides/$name" ] && cp -a "$ROOT/overrides/$name/." "$MERGE/$name/" 2>/dev/null
+done
+
 # /etc 是 tmpfs，重启即空，每次开机复原
 if [ ! -f /etc/config/maofan ]; then
 	cp "$INJ/etc/config/maofan" /etc/config/maofan 2>/dev/null

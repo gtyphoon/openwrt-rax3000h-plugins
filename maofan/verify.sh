@@ -74,6 +74,10 @@ echo
 echo "===== 8. 本机适配 ====="
 chk "NAT 检测已关（无可用 stun 二进制）" "[ \"\$(uci -q get maofan.main.auto_nat)\" = 0 ]"
 chk "在线更新检查已关（装不了包）"       "[ \"\$(uci -q get maofan.main.update_check)\" = 0 ]"
+chk "snapshot 覆盖已生效（存储看 /plugins）" "grep -q 'RAX3000H: 根是只读' /usr/share/maofan/snapshot.uc"
+ST=$(echo "$SNAP" | jsonfilter -e '@.storage.btotal' 2>/dev/null)
+PL=$(df -k /plugins 2>/dev/null | awk 'NR==2 {print $2}')
+chk "仪表盘存储 = /plugins（btotal $ST / $PL）" "[ -n \"\$ST\" ] && [ \"\$ST\" = \"\$PL\" ]"
 
 echo
 echo "===== 9. 与 WireGuard 共存 ====="

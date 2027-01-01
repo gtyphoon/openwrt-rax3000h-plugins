@@ -86,12 +86,17 @@ uci set luci.main.mediaurlbase='/luci-static/bootstrap'; uci commit luci
    复制就会把残缺固化，原始 LuCI 文件永久丢失（实测丢过 87 个，登录直接 404）。
    快路径也会补铺底层，因此残缺的合并区能自愈。
 
-## 本机做了两处适配
+## 本机做了三处适配
 
 | 项 | 值 | 原因 |
 |---|---|---|
 | `maofan.main.auto_nat` | `0` | NAT 类型检测要额外的 `maofan-stun` 原生二进制，官方只提供 armv7（hard-float）版，本机无 VFP/NEON |
 | `maofan.main.update_check` | `0` | Web 在线升级走 opkg/apk，本机装不了包 |
+| 仪表盘「存储」数据源 | `/plugins`（`overrides/usrshare/maofan/snapshot.uc`） | 根是只读 squashfs，ubus 的 `root` 恒报 2560K / 0 可用，仪表盘会一直 100% 空间不足。`/plugins` 才是本机唯一可写的持久区，与「状态 → 概览」里的「数据空间」一致 |
+
+前两项是 uci 设置；第三项改的是上游 `snapshot.uc` 里存储取数的位置。`inject/` 仍保持上游原样，
+覆盖文件放 `overrides/usrshare/maofan/snapshot.uc`（`usrshare` 对应合并区 `/usr/share`），
+`maofan-boot.sh` 每次绑定后把它覆盖进合并区；文件内以 `RAX3000H:` 注释标出新增段。
 
 其余全部保持上游默认，包括 Bing 登录壁纸、5 秒采样、侧边栏导航。
 想要 NAT 检测，需要自行交叉编译 soft-float 版 `maofan-stun` 并把 `auto_nat` 改回 `1`。
@@ -101,17 +106,20 @@ uci set luci.main.mediaurlbase='/luci-static/bootstrap'; uci commit luci
 ```
 maofan/
 ├── inject/          上游三包的完整文件树（maofan-data / luci-app-maofan / luci-theme-maofan）
+├── overrides/       本机覆盖文件（目前只有 usrshare/maofan/snapshot.uc：存储看 /plugins）
 ├── maofan-boot.sh   bind mount 注入 + /etc 复原，幂等
 ├── install.sh       一次性安装
 ├── uninstall.sh     一键卸载（恢复 Bootstrap，复原 WireGuard）
-├── verify.sh        44 项只读自检（含底层原始文件完整性比对）
+├── verify.sh        46 项只读自检（含底层原始文件完整性比对）
 └── deploy.py        推送 + 安装
 ```
 
 ## 升级上游版本
 
 下载新版三个 `*_all.ipk`，解开取 `data.tar.gz` 内容替换 `inject/`，再跑 `deploy.py`。
-`inject/` 是上游原样文件，不要在里面改东西——本机适配都放在 `install.sh` 的 uci 设置里。
+`inject/` 是上游原样文件，不要在里面改东西——本机适配放在 `install.sh` 的 uci 设置
+和 `overrides/` 的完整覆盖文件里；升级后若上游 `snapshot.uc` 的取数逻辑变了，
+按新文件重新加那段 `RAX3000H:` 代码即可。
 
 ## 许可
 

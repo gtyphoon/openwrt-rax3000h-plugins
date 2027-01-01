@@ -54,7 +54,7 @@ python ddns/deploy.py            --host 192.168.77.1 --password root   # DDNS
 
 ```sh
 python tools/rsh.py -f wireguard/tools/verify.sh   # WireGuard 27 项
-python tools/rsh.py -f maofan/verify.sh            # MaoFan 44 项
+python tools/rsh.py -f maofan/verify.sh            # MaoFan 46 项
 python tools/rsh.py "sh /plugins/ddns/verify.sh"   # DDNS 53 项
 ```
 

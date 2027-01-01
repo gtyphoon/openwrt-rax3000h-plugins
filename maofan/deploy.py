@@ -17,6 +17,7 @@ import paramiko
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 INJ = os.path.join(HERE, "inject")
+OVR = os.path.join(HERE, "overrides")   # 本机覆盖文件（inject 保持上游原样）
 
 
 def connect(host, user, pw):
@@ -72,6 +73,11 @@ def collect():
             rel = os.path.relpath(p, INJ).replace("\\", "/")
             mode = 0o755 if (n.endswith(".sh") or n in EXEC_NAMES) else 0o644
             items.append((p, f"/plugins/maofan/inject/{rel}", mode))
+    for dirpath, _, names in os.walk(OVR):
+        for n in sorted(names):
+            p = os.path.join(dirpath, n)
+            rel = os.path.relpath(p, OVR).replace("\\", "/")
+            items.append((p, f"/plugins/maofan/overrides/{rel}", 0o644))
     return items
 
 
