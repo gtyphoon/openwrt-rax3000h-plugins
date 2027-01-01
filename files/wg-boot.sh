@@ -10,8 +10,20 @@
 WGROOT=/plugins/wg
 INJ=$WGROOT/inject
 MERGE=/tmp/.wg-luci
+ROROOT=/tmp/.ro-root
 
 log() { logger -t wg-boot -- "$*" 2>/dev/null; echo "wg-boot: $*"; }
+
+# 只读底层的原貌视图：对 / 做非递归 bind，不带任何子挂载，
+# 因此能看到 squashfs 里被我们盖住的原始文件。
+# 合并区必须以它为底，否则一旦当前可见树被别的挂载弄残缺，
+# 复制就会把残缺固化下来，原始文件永久丢失。
+ro_root() {
+	[ -f "$ROROOT/etc/openwrt_release" ] && return 0
+	mkdir -p "$ROROOT" 2>/dev/null
+	mount --bind / "$ROROOT" 2>/dev/null
+	[ -f "$ROROOT/etc/openwrt_release" ]
+}
 
 # bind_dir <名字> <注入源目录> <只读目标目录>
 bind_dir() {
@@ -29,6 +41,8 @@ bind_dir() {
 	#     我们的挂载会被盖住，路径上看到的已不是合并区。
 	# 这两种情况下走快路径会静默失效。-ef 比对设备号+inode，能准确区分。
 	if [ -d "$MERGE/$name" ] && [ "$dst" -ef "$MERGE/$name" ]; then
+		# 顺带补齐底层原文件，使残缺的合并区能自愈
+		ro_root && cp -a "$ROROOT$dst/." "$MERGE/$name/" 2>/dev/null
 		cp -a "$src/." "$MERGE/$name/" 2>/dev/null
 		return 0
 	fi
@@ -41,7 +55,11 @@ bind_dir() {
 	work="$MERGE/$name"
 	mkdir -p "$work" || return 1
 
-	# 先把目标目录原内容整体搬过来，再叠加我们的文件
+	# 三层叠加，顺序不能反：
+	#   1) 只读底层原貌 —— 保证原始文件一个不少
+	#   2) 当前可见内容 —— 带上别的组件（如主题）已注入的文件
+	#   3) 我们自己的注入
+	ro_root && cp -a "$ROROOT$dst/." "$work/" 2>/dev/null
 	cp -a "$dst/." "$work/" 2>/dev/null
 	cp -a "$src/." "$work/" 2>/dev/null || { log "$name: 叠加失败"; return 1; }
 
@@ -71,6 +89,7 @@ bind_usrbin() {
 	work="$MERGE/usrbin"
 
 	if [ -d "$work" ] && [ "$dst" -ef "$work" ]; then
+		ro_root && cp -a "$ROROOT$dst/." "$work/" 2>/dev/null
 		[ -d "$INJ/usr-bin" ] && { cp -a "$INJ/usr-bin/." "$work/" 2>/dev/null; chmod +x "$work"/* 2>/dev/null; }
 		ln -sf "$WGROOT/bin/wg"            "$work/wg"
 		ln -sf "$WGROOT/bin/boringtun-cli" "$work/boringtun-cli"
@@ -82,6 +101,7 @@ bind_usrbin() {
 
 	mkdir -p "$work" || return 1
 
+	ro_root && cp -a "$ROROOT$dst/." "$work/" 2>/dev/null
 	cp -a "$dst/." "$work/" 2>/dev/null
 	# 官方 wireguard_watchdog 等附属脚本（若提供）
 	if [ -d "$INJ/usr-bin" ]; then
