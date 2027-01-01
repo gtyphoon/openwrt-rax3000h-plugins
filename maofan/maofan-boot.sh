@@ -73,7 +73,7 @@ bind_dir wwwstatic  "$INJ/www/luci-static" /www/luci-static
 
 # 本机覆盖文件：inject/ 保持上游原样，需要改上游文件的地方放 overrides/<合并区名>/…
 # （overrides/usrshare/x 对应 /usr/share/x）。绑定后覆盖进合并区即可实时生效。
-# 现有：snapshot.uc（存储 /plugins + 海思 WiFi 温度）、wallpapers.uc / sysauth.ut（Bing 壁纸本地缓存）。
+# 现有：snapshot.uc（存储 /plugins + 海思 WiFi 温度）。其余文件保持上游原样。
 for name in usrlibexec usrshare wwwstatic; do
 	[ -d "$ROOT/overrides/$name" ] && cp -a "$ROOT/overrides/$name/." "$MERGE/$name/" 2>/dev/null
 done

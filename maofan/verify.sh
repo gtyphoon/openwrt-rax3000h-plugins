@@ -21,7 +21,6 @@ chk "themes/maofan/footer.ut"  "[ -f /usr/share/ucode/luci/template/themes/maofa
 chk "themes/maofan/sysauth.ut" "[ -f /usr/share/ucode/luci/template/themes/maofan/sysauth.ut ]"
 chk "静态 cascade.css"          "[ -f /www/luci-static/maofan/cascade.css ]"
 chk "登录 login.css"            "[ -f /www/luci-static/maofan/login.css ]"
-chk "登录壁纸本地缓存逻辑"      "grep -q 'wallpapers-cache' /usr/share/ucode/luci/template/themes/maofan/sysauth.ut"
 chk "maofan 数据目录持久化"      "[ /etc/maofan -ef /plugins/maofan/etc ]"
 chk "theme.js"                  "[ -f /www/luci-static/maofan/theme.js ]"
 chk "menu-maofan.js"            "[ -f /www/luci-static/resources/menu-maofan.js ]"
