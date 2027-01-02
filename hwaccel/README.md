@@ -43,9 +43,11 @@ python hwaccel/extract_vendor_ko.py --from /path/to/mtd13-rootfsa.bin
 `hi_kcfe_lrn_l3.ko` `hi_kcfe_lrn_mc.ko` `hi_kcfe_mc_list.ko` `hi_kcfe_lrn_vxlan.ko` `hi_khslink.ko`
 `hi_knet_cdev.ko` `hi_tvsensor.ko`。
 
-> 当前 OpenWrt rootfs 只有基础模块，不包含这 12 个扩展 `.ko`，不能在路由器上直接
-> `insmod` 系统自带路径；模块由电脑侧推送并保存在 `/plugins/hwaccel/ko/`（约 160 KB）。
-> 找不到备份时仍会安装基础页面与实时驾驶舱，只是调频/温控/扩展能力显示“未加载”。
+> 内置本插件的固件会在安装时自动从本机原厂 rootfs 提取这 12 个 `.ko` 到
+> `/plugins/openwrt/vendor/hwaccel-ko`，开机由 `vendor-extra.sh` 自动补齐到
+> `/plugins/hwaccel/ko`，无需手工复制。独立插件项目则通过电脑侧 `deploy.py`
+> 从原厂备份提取并推送。找不到模块时仍会安装基础页面与实时驾驶舱，只是
+> 调频/温控/扩展能力显示“未加载”。
 
 开机加载由 `vendor-extra.sh` 完成：`hwaccel-boot.sh` 异步启动它（等待基础转发模块最多
 60 秒，避免开机顺序竞态），`@reboot` cron 兜底；脚本幂等、带互斥锁，已加载模块直接跳过。

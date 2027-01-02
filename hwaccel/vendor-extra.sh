@@ -2,7 +2,9 @@
 # /plugins/hwaccel/vendor-extra.sh
 #
 # 加载原厂扩展内核模块并应用原厂 CPU 调频 / 网络调优。
-# 模块文件放在 /plugins/hwaccel/ko/（由用户从自己的原厂固件提取，仓库不随附）。
+# 模块文件放在 /plugins/hwaccel/ko/（由用户从自己的原厂固件提取，仓库不随附）；
+# 内置本插件的固件会在安装时提取到 /plugins/openwrt/vendor/hwaccel-ko，
+# 开机时由 stage_ko 自动补齐到 /plugins/hwaccel/ko。
 # 本脚本幂等：已加载的模块跳过，参数可重复写入；由 hwaccel-boot.sh 开机调用。
 # 基础转发模块（hi_kcfe_lrn 等）由 /usr/bin/rax-network wired-modules 加载，
 # 开机时可能晚于 uci-defaults，因此等待最多 60 秒；未就绪则放弃，不影响页面注入。
@@ -31,6 +33,25 @@ wait_base() {
 		i=$((i + 1))
 	done
 	return 1
+}
+
+stage_ko() {
+	for src in /plugins/openwrt/vendor/hwaccel-ko \
+	           /plugins/openwrt/vendor/lib/hisilicon/ko \
+	           /plugins/openwrt/vendor/lib/modules/5.10.0; do
+		[ -d "$src" ] || continue
+		for m in $MODULES; do
+			dst="$KO/$m.ko"
+			[ -e "$dst" ] && continue
+			[ -f "$src/$m.ko" ] || continue
+			mkdir -p "$KO" 2>/dev/null || return 0
+			if cp -f "$src/$m.ko" "$dst.tmp" 2>/dev/null && mv -f "$dst.tmp" "$dst" 2>/dev/null; then
+				log "stage $m.ko from $src"
+			else
+				rm -f "$dst.tmp" 2>/dev/null
+			fi
+		done
+	done
 }
 
 load_one() {
@@ -110,6 +131,8 @@ apply_tuning() {
 if ! mkdir "$LOCK" 2>/dev/null; then
 	exit 0
 fi
+
+stage_ko
 
 if ! wait_base; then
 	log "基础转发模块未就绪（hi_kcfe_lrn/hi_kcfe_pub/ksecurec/hi_kpie/hi_basic），跳过原厂扩展"

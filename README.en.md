@@ -73,6 +73,9 @@ The optional CPU scaling / thermal / L3 / multicast / VXLAN / HSLINK extensions 
 `NOTICE.md`). When `hwaccel/vendor-ko/` is incomplete, `deploy.py` automatically extracts
 them from the sibling `rax3000h-flasher/backup/mtd13-rootfsa.bin` into `hwaccel/vendor-ko/`
 before pushing to the device. Standalone: `python hwaccel/extract_vendor_ko.py [--from backup]`.
+When flashing a RAX3000H-ImmortalWrt build with this plugin integrated, the installer
+extracts these modules automatically from the device's stock rootfs and stages them to
+`/plugins/hwaccel/ko`; no separate deployment is needed.
 See [hwaccel/README.md](hwaccel/README.md).
 
 Hard-refresh LuCI (Ctrl+F5) afterwards to see the new entries. Configuration and usage

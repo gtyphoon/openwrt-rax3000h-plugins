@@ -67,7 +67,9 @@ python hwaccel/deploy.py         --host 192.168.77.1 --password root   # 硬件�
 （仓库与 Release 不随附，见 `NOTICE.md`）。部署时若 `hwaccel/vendor-ko/` 缺少模块，
 `deploy.py` 会自动从仓库同级的 `rax3000h-flasher/backup/mtd13-rootfsa.bin` 提取到
 `hwaccel/vendor-ko/` 再推送到设备；也可单独运行
-`python hwaccel/extract_vendor_ko.py [--from 备份路径]`。
+`python hwaccel/extract_vendor_ko.py [--from 备份路径]`。刷入已内置本插件的新版
+RAX3000H-ImmortalWrt 固件时，安装器会自动从设备原厂 rootfs 提取这些模块并补齐到
+`/plugins/hwaccel/ko`，无需再手工部署。
 详见 [hwaccel/README.md](hwaccel/README.md)。
 
 装完刷新 LuCI（Ctrl+F5）即见对应菜单。各模块的配置与用法见自己的 README。
