@@ -70,7 +70,7 @@ python hwaccel/deploy.py         --host 192.168.77.1 --password root   # 硬件�
 `python hwaccel/extract_vendor_ko.py [--from 备份路径]`。刷入已内置本插件的新版
 RAX3000H-ImmortalWrt 固件时，安装器会自动从设备原厂 rootfs 提取这些模块并补齐到
 `/plugins/hwaccel/ko`，无需再手工部署。
-详见 [hwaccel/README.md](hwaccel/README.md)。
+完整的提取、部署与排障步骤见 [原厂扩展模块（`.ko`）提取说明](docs/vendor-ko.md)，模块加载细节见 [hwaccel/README.md](hwaccel/README.md)。
 
 装完刷新 LuCI（Ctrl+F5）即见对应菜单。各模块的配置与用法见自己的 README。
 

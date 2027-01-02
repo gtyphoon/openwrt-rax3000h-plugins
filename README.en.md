@@ -76,7 +76,9 @@ before pushing to the device. Standalone: `python hwaccel/extract_vendor_ko.py [
 When flashing a RAX3000H-ImmortalWrt build with this plugin integrated, the installer
 extracts these modules automatically from the device's stock rootfs and stages them to
 `/plugins/hwaccel/ko`; no separate deployment is needed.
-See [hwaccel/README.md](hwaccel/README.md).
+See [hwaccel/README.md](hwaccel/README.md). For the full extraction, deployment and
+troubleshooting workflow, see [Vendor extension module (.ko) extraction](docs/vendor-ko.md)
+(Chinese).
 
 Hard-refresh LuCI (Ctrl+F5) afterwards to see the new entries. Configuration and usage
 for each module are in its own README.
