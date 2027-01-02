@@ -17,11 +17,11 @@
 四个模块可以只装一个，也可以同时装。
 
 > 上游固件来源：[Huge-Lee/RAX3000H-OpenWrt](https://github.com/Huge-Lee/RAX3000H-OpenWrt)，本仓库不是该固件的 fork。
-> 相关固件项目：[gtyphoon/RAX3000H_ImmortalWrt](https://github.com/gtyphoon/RAX3000H_ImmortalWrt) 已在 `plugins/` 中内置本仓库四个插件的同步快照并打包进 rootfs，刷该固件后无需再运行本仓库的部署脚本。本仓库仍用于已有 RAX3000H OpenWrt 系统单独安装/更新插件，或作为插件源码开发仓库；当前同步版本见固件的 [`plugins/README.md`](https://github.com/gtyphoon/RAX3000H_ImmortalWrt/blob/main/plugins/README.md)。
+> 相关固件项目：[gtyphoon/RAX3000H-ImmortalWrt](https://github.com/gtyphoon/RAX3000H-ImmortalWrt) 已在 `plugins/` 中内置本仓库四个插件的同步快照并打包进 rootfs，刷该固件后无需再运行本仓库的部署脚本。本仓库仍用于已有 RAX3000H OpenWrt 系统单独安装/更新插件，或作为插件源码开发仓库；当前同步版本见固件的 [`plugins/README.md`](https://github.com/gtyphoon/RAX3000H-ImmortalWrt/blob/main/plugins/README.md)。
 
 #### 关联项目介绍
 
-[RAX3000H_ImmortalWrt](https://github.com/gtyphoon/RAX3000H_ImmortalWrt) 在四个插件之外还内置了针对这台设备的优化：
+[RAX3000H-ImmortalWrt](https://github.com/gtyphoon/RAX3000H-ImmortalWrt) 在四个插件之外还内置了针对这台设备的优化：
 
 - **usteer 漫游与频段引导**：内置 `rax-hostapd-ubus` 兼容层接入原厂 hostapd，支持多 AP 漫游和 2.4G/5G 频段引导
 - **5 GHz 无线优化**：CN/HK 国家码、HK DFS 100–144、160 MHz；去掉厂商驱动约 60 秒 CAC 等待，改 SSID/信道后不再久等信号
@@ -29,7 +29,7 @@
 - **无线 Mesh / 无线回程（实验性）**：AP+STA 中继与 `wwan` 无线回程（原厂驱动不支持 802.11s / EasyMesh，优先有线）
 - **测速与排障工具**：内置 `iperf3`、`tcpdump-mini`、`curl`；支持网页刷写和 A/B 双槽管理
 
-需要这些额外功能，请直接下载完整固件：[RAX3000H_ImmortalWrt Releases](https://github.com/gtyphoon/RAX3000H_ImmortalWrt/releases)。
+需要这些额外功能，请直接下载完整固件：[RAX3000H-ImmortalWrt Releases](https://github.com/gtyphoon/RAX3000H-ImmortalWrt/releases)。
 
 ## 环境要求
 

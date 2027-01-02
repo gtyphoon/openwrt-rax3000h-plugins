@@ -21,11 +21,11 @@ exactly like stock OpenWrt.
 Any module can be installed alone; all four can live together on one device.
 
 > Upstream firmware: [Huge-Lee/RAX3000H-OpenWrt](https://github.com/Huge-Lee/RAX3000H-OpenWrt); this repository is not a fork of it.
-> Related firmware project: [gtyphoon/RAX3000H_ImmortalWrt](https://github.com/gtyphoon/RAX3000H_ImmortalWrt) already bundles a synchronized snapshot of these four modules under `plugins/` and packages them into its rootfs, so flashing that firmware requires no deploy scripts from this repository. This repo remains the standalone development/deployment source for existing RAX3000H OpenWrt installations. The currently bundled snapshot is recorded in the firmware's [`plugins/README.md`](https://github.com/gtyphoon/RAX3000H_ImmortalWrt/blob/main/plugins/README.md).
+> Related firmware project: [gtyphoon/RAX3000H-ImmortalWrt](https://github.com/gtyphoon/RAX3000H-ImmortalWrt) already bundles a synchronized snapshot of these four modules under `plugins/` and packages them into its rootfs, so flashing that firmware requires no deploy scripts from this repository. This repo remains the standalone development/deployment source for existing RAX3000H OpenWrt installations. The currently bundled snapshot is recorded in the firmware's [`plugins/README.md`](https://github.com/gtyphoon/RAX3000H-ImmortalWrt/blob/main/plugins/README.md).
 
 #### Related project introduction
 
-[RAX3000H_ImmortalWrt](https://github.com/gtyphoon/RAX3000H_ImmortalWrt) adds device-specific optimizations beyond these four modules:
+[RAX3000H-ImmortalWrt](https://github.com/gtyphoon/RAX3000H-ImmortalWrt) adds device-specific optimizations beyond these four modules:
 
 - **usteer roaming and band steering**: built-in `rax-hostapd-ubus` shim for vendor hostapd, enabling multi-AP roaming and 2.4/5 GHz band steering
 - **5 GHz wireless optimization**: CN/HK country codes, HK DFS 100–144, 160 MHz; removes the vendor driver's ~60 s CAC wait so SSID/channel changes appear without a long delay
@@ -33,7 +33,7 @@ Any module can be installed alone; all four can live together on one device.
 - **Wireless Mesh / backhaul (experimental)**: AP+STA repeater and `wwan` backhaul (stock driver lacks 802.11s / EasyMesh; wired backhaul recommended)
 - **Performance and diagnostic tools**: built-in `iperf3`, `tcpdump-mini`, `curl`; web flashing and A/B dual-slot management
 
-For these extra features, download the full firmware from [RAX3000H_ImmortalWrt Releases](https://github.com/gtyphoon/RAX3000H_ImmortalWrt/releases).
+For these extra features, download the full firmware from [RAX3000H-ImmortalWrt Releases](https://github.com/gtyphoon/RAX3000H-ImmortalWrt/releases).
 
 ## Requirements
 
