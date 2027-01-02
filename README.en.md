@@ -20,8 +20,8 @@ exactly like stock OpenWrt.
 
 Any module can be installed alone; all four can live together on one device.
 
-> The firmware comes from [Huge-Lee/RAX3000H-OpenWrt](https://github.com/Huge-Lee/RAX3000H-OpenWrt).
-> This project is an add-on running on it — not a fork, no shared code lineage.
+> Upstream firmware: [Huge-Lee/RAX3000H-OpenWrt](https://github.com/Huge-Lee/RAX3000H-OpenWrt); this repository is not a fork of it.
+> Related firmware project: [gtyphoon/RAX3000H_ImmortalWrt](https://github.com/gtyphoon/RAX3000H_ImmortalWrt) already bundles a synchronized snapshot of these four modules under `plugins/` and packages them into its rootfs, so flashing that firmware requires no deploy scripts from this repository. This repo remains the standalone development/deployment source for existing RAX3000H OpenWrt installations. The currently bundled snapshot is recorded in the firmware's [`plugins/README.md`](https://github.com/gtyphoon/RAX3000H_ImmortalWrt/blob/main/plugins/README.md).
 
 ## Requirements
 
