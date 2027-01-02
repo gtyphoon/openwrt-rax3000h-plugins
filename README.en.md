@@ -32,7 +32,7 @@ Any module can be installed alone; all four can live together on one device.
 - **Wired Mesh / multi-AP roaming**: 802.11r / 802.11k / 802.11v, plus one-click bypass (AP / switch) mode
 - **Wireless Mesh / backhaul (experimental)**: AP+STA repeater and `wwan` backhaul (stock driver lacks 802.11s / EasyMesh; wired backhaul recommended)
 - **Performance and diagnostic tools**: built-in `iperf3`, `tcpdump-mini`, `curl`; web flashing and A/B dual-slot management
-- **CPU scaling and thermal**: with the optional stock extension modules loaded, switch CPU frequency (800–1600 MHz, default 1.2 GHz) and view SoC / WiFi temperatures (`.ko` files required separately)
+- **CPU scaling and thermal**: with the optional stock extension modules loaded, switch CPU frequency (800–1600 MHz, default 1.2 GHz) and view SoC / WiFi temperatures (the vendor `.ko` files are extracted automatically by the deploy script or firmware installer)
 
 For these extra features, download the full firmware from [RAX3000H-ImmortalWrt Releases](https://github.com/gtyphoon/RAX3000H-ImmortalWrt/releases).
 
@@ -41,7 +41,7 @@ For these extra features, download the full firmware from [RAX3000H-ImmortalWrt 
 | Need | Detail |
 |---|---|
 | Device | RAX3000H with the firmware above |
-| Free space in `/plugins` | WireGuard ~1.4 MB, MaoFan ~0.8 MB, DDNS ~0.2 MB, Hardware acceleration <0.1 MB (plus ~0.16 MB for your own vendor `.ko` files) |
+| Free space in `/plugins` | WireGuard ~1.4 MB, MaoFan ~0.8 MB, DDNS ~0.2 MB, Hardware acceleration <0.1 MB (plus ~0.16 MB for automatically extracted vendor `.ko` files) |
 | Device SSH | root password (scripts default to `root/root`) |
 | Your computer | Python 3.8+ with `paramiko` |
 

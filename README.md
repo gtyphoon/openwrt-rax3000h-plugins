@@ -28,7 +28,7 @@
 - **有线 Mesh / 多 AP 漫游**：802.11r / 802.11k / 802.11v，支持一键旁挂（AP / 交换机）模式
 - **无线 Mesh / 无线回程（实验性）**：AP+STA 中继与 `wwan` 无线回程（原厂驱动不支持 802.11s / EasyMesh，优先有线）
 - **测速与排障工具**：内置 `iperf3`、`tcpdump-mini`、`curl`；支持网页刷写和 A/B 双槽管理
-- **CPU 调频与温控**：加载原厂扩展模块后可在硬件加速页切换 CPU 频点（800–1600 MHz，默认 1.2 GHz），并查看 SoC / WiFi 温度（`.ko` 需自备）
+- **CPU 调频与温控**：加载原厂扩展模块后可在硬件加速页切换 CPU 频点（800–1600 MHz，默认 1.2 GHz），并查看 SoC / WiFi 温度（`.ko` 由独立部署脚本或固件安装器自动从原厂备份/rootfs 提取，无需手工准备）
 
 需要这些额外功能，请直接下载完整固件：[RAX3000H-ImmortalWrt Releases](https://github.com/gtyphoon/RAX3000H-ImmortalWrt/releases)。
 
@@ -37,7 +37,7 @@
 | 需要 | 说明 |
 |---|---|
 | 设备 | RAX3000H + 上述固件 |
-| `/plugins` 剩余空间 | WireGuard ~1.4 MB、MaoFan ~0.8 MB、DDNS ~0.2 MB、硬件加速 <0.1 MB（另加自备原厂 `.ko` 约 0.16 MB） |
+| `/plugins` 剩余空间 | WireGuard ~1.4 MB、MaoFan ~0.8 MB、DDNS ~0.2 MB、硬件加速 <0.1 MB（另加自动提取的原厂 `.ko` 约 0.16 MB） |
 | 设备 SSH | root 密码（脚本默认 `root/root`） |
 | 电脑 | Python 3.8+ 与 `paramiko` |
 
