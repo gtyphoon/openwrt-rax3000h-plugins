@@ -28,6 +28,7 @@
 - **有线 Mesh / 多 AP 漫游**：802.11r / 802.11k / 802.11v，支持一键旁挂（AP / 交换机）模式
 - **无线 Mesh / 无线回程（实验性）**：AP+STA 中继与 `wwan` 无线回程（原厂驱动不支持 802.11s / EasyMesh，优先有线）
 - **测速与排障工具**：内置 `iperf3`、`tcpdump-mini`、`curl`；支持网页刷写和 A/B 双槽管理
+- **CPU 调频与温控**：加载原厂扩展模块后可在硬件加速页切换 CPU 频点（800–1600 MHz，默认 1.2 GHz），并查看 SoC / WiFi 温度（`.ko` 需自备）
 
 需要这些额外功能，请直接下载完整固件：[RAX3000H-ImmortalWrt Releases](https://github.com/gtyphoon/RAX3000H-ImmortalWrt/releases)。
 
