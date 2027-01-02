@@ -25,11 +25,15 @@ Any module can be installed alone; all four can live together on one device.
 
 ## Extra features in the integrated firmware
 
-Besides the four modules above, [RAX3000H_ImmortalWrt](https://github.com/gtyphoon/RAX3000H_ImmortalWrt) adds device-specific system and wireless integration:
+[RAX3000H_ImmortalWrt](https://github.com/gtyphoon/RAX3000H_ImmortalWrt) adds device-specific optimizations beyond these four modules:
 
-- **5 GHz wireless optimization**: CN / HK country codes (HK also exposes DFS 100–144) and 160 MHz; removes the vendor driver's ~60 s CAC wait when the first 5 GHz BSS starts or Wi-Fi reloads, so SSID / channel changes become visible without a long delay.
-- **Wired Mesh / multi-AP roaming**: 802.11r (FT-PSK, FT over DS), 802.11k and 802.11v, plus `usteer` for roaming and band steering on the same LAN; also includes one-click bypass (AP / switch) mode.
-- **Wireless Mesh / wireless backhaul (experimental)**: AP+STA repeater and wireless backhaul over a `wwan` uplink. The stock driver does not support standard 802.11s / EasyMesh, so wireless backhaul is experimental; wired backhaul is recommended.
+- **usteer roaming and band steering**: built-in `rax-hostapd-ubus` shim for vendor hostapd, enabling multi-AP roaming and 2.4/5 GHz band steering
+- **5 GHz wireless optimization**: CN/HK country codes, HK DFS 100–144, 160 MHz; removes the vendor driver's ~60 s CAC wait so SSID/channel changes appear without a long delay
+- **Wired Mesh / multi-AP roaming**: 802.11r / 802.11k / 802.11v, plus one-click bypass (AP / switch) mode
+- **Wireless Mesh / backhaul (experimental)**: AP+STA repeater and `wwan` backhaul (stock driver lacks 802.11s / EasyMesh; wired backhaul recommended)
+- **Performance and diagnostic tools**: built-in `iperf3`, `tcpdump-mini`, `curl`; web flashing and A/B dual-slot management
+
+For these extra features, download the full firmware from [RAX3000H_ImmortalWrt Releases](https://github.com/gtyphoon/RAX3000H_ImmortalWrt/releases).
 
 ## Requirements
 

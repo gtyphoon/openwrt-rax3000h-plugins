@@ -21,11 +21,15 @@
 
 ## 集成固件的额外功能
 
-除了上述四个插件，集成固件 [RAX3000H_ImmortalWrt](https://github.com/gtyphoon/RAX3000H_ImmortalWrt) 还针对这台设备做了额外的系统和无线适配：
+[RAX3000H_ImmortalWrt](https://github.com/gtyphoon/RAX3000H_ImmortalWrt) 在四个插件之外还内置了针对这台设备的优化：
 
-- **5 GHz 无线优化**：支持 CN / HK 国家码（HK 额外开放 DFS 100–144）和 160 MHz；关闭厂商驱动在首个 5 GHz BSS 启动或无线重载时约 60 秒的 CAC 等待，修改 SSID / 信道后无需长时间等待信号出现。
-- **有线 Mesh / 多 AP 漫游**：支持 802.11r（FT-PSK、FT over DS）、802.11k、802.11v，配合同一 LAN 下的 `usteer` 做漫游与频段引导；另带一键旁挂（AP / 交换机）模式。
-- **无线 Mesh / 无线回程（实验性）**：支持 AP+STA 中继和无线回程（`wwan` 上行）。该机型原厂驱动不支持标准 802.11s / EasyMesh，因此无线回程属于实验性功能，组网优先建议有线回程。
+- **usteer 漫游与频段引导**：内置 `rax-hostapd-ubus` 兼容层接入原厂 hostapd，支持多 AP 漫游和 2.4G/5G 频段引导
+- **5 GHz 无线优化**：CN/HK 国家码、HK DFS 100–144、160 MHz；去掉厂商驱动约 60 秒 CAC 等待，改 SSID/信道后不再久等信号
+- **有线 Mesh / 多 AP 漫游**：802.11r / 802.11k / 802.11v，支持一键旁挂（AP / 交换机）模式
+- **无线 Mesh / 无线回程（实验性）**：AP+STA 中继与 `wwan` 无线回程（原厂驱动不支持 802.11s / EasyMesh，优先有线）
+- **测速与排障工具**：内置 `iperf3`、`tcpdump-mini`、`curl`；支持网页刷写和 A/B 双槽管理
+
+需要这些额外功能，请直接下载完整固件：[RAX3000H_ImmortalWrt Releases](https://github.com/gtyphoon/RAX3000H_ImmortalWrt/releases)。
 
 ## 环境要求
 
