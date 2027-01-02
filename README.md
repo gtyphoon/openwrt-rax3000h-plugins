@@ -19,7 +19,7 @@
 > 上游固件来源：[Huge-Lee/RAX3000H-OpenWrt](https://github.com/Huge-Lee/RAX3000H-OpenWrt)，本仓库不是该固件的 fork。
 > 相关固件项目：[gtyphoon/RAX3000H_ImmortalWrt](https://github.com/gtyphoon/RAX3000H_ImmortalWrt) 已在 `plugins/` 中内置本仓库四个插件的同步快照并打包进 rootfs，刷该固件后无需再运行本仓库的部署脚本。本仓库仍用于已有 RAX3000H OpenWrt 系统单独安装/更新插件，或作为插件源码开发仓库；当前同步版本见固件的 [`plugins/README.md`](https://github.com/gtyphoon/RAX3000H_ImmortalWrt/blob/main/plugins/README.md)。
 
-## 集成固件的额外功能
+### 相关固件项目的额外功能
 
 [RAX3000H_ImmortalWrt](https://github.com/gtyphoon/RAX3000H_ImmortalWrt) 在四个插件之外还内置了针对这台设备的优化：
 
