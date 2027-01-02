@@ -19,6 +19,14 @@
 > 上游固件来源：[Huge-Lee/RAX3000H-OpenWrt](https://github.com/Huge-Lee/RAX3000H-OpenWrt)，本仓库不是该固件的 fork。
 > 相关固件项目：[gtyphoon/RAX3000H_ImmortalWrt](https://github.com/gtyphoon/RAX3000H_ImmortalWrt) 已在 `plugins/` 中内置本仓库四个插件的同步快照并打包进 rootfs，刷该固件后无需再运行本仓库的部署脚本。本仓库仍用于已有 RAX3000H OpenWrt 系统单独安装/更新插件，或作为插件源码开发仓库；当前同步版本见固件的 [`plugins/README.md`](https://github.com/gtyphoon/RAX3000H_ImmortalWrt/blob/main/plugins/README.md)。
 
+## 集成固件的额外功能
+
+除了上述四个插件，集成固件 [RAX3000H_ImmortalWrt](https://github.com/gtyphoon/RAX3000H_ImmortalWrt) 还针对这台设备做了额外的系统和无线适配：
+
+- **5 GHz 无线优化**：支持 CN / HK 国家码（HK 额外开放 DFS 100–144）和 160 MHz；关闭厂商驱动在首个 5 GHz BSS 启动或无线重载时约 60 秒的 CAC 等待，修改 SSID / 信道后无需长时间等待信号出现。
+- **有线 Mesh / 多 AP 漫游**：支持 802.11r（FT-PSK、FT over DS）、802.11k、802.11v，配合同一 LAN 下的 `usteer` 做漫游与频段引导；另带一键旁挂（AP / 交换机）模式。
+- **无线 Mesh / 无线回程（实验性）**：支持 AP+STA 中继和无线回程（`wwan` 上行）。该机型原厂驱动不支持标准 802.11s / EasyMesh，因此无线回程属于实验性功能，组网优先建议有线回程。
+
 ## 环境要求
 
 | 需要 | 说明 |
